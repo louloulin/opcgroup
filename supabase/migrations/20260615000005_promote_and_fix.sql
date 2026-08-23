@@ -1,0 +1,44 @@
+-- Fix schema for AI-extracted data promotion + bulk approve support
+
+-- review_queue: add reviewed_at
+ALTER TABLE review_queue ADD COLUMN IF NOT EXISTS reviewed_at TIMESTAMPTZ;
+
+-- communities: make fields nullable for AI-extracted data
+ALTER TABLE communities ALTER COLUMN city DROP NOT NULL;
+ALTER TABLE communities ALTER COLUMN province DROP NOT NULL;
+ALTER TABLE communities ALTER COLUMN description DROP NOT NULL;
+ALTER TABLE communities ALTER COLUMN tags DROP NOT NULL;
+ALTER TABLE communities ALTER COLUMN price DROP NOT NULL;
+ALTER TABLE communities ALTER COLUMN verified DROP NOT NULL;
+ALTER TABLE communities ALTER COLUMN established DROP NOT NULL;
+ALTER TABLE communities ALTER COLUMN capacity DROP NOT NULL;
+ALTER TABLE communities ALTER COLUMN tenants DROP NOT NULL;
+ALTER TABLE communities ALTER COLUMN address DROP NOT NULL;
+ALTER TABLE communities ALTER COLUMN source DROP NOT NULL;
+ALTER TABLE communities ALTER COLUMN ai_extracted DROP NOT NULL;
+ALTER TABLE communities ALTER COLUMN published_at DROP NOT NULL;
+
+-- news: add missing columns + make nullable
+ALTER TABLE news ADD COLUMN IF NOT EXISTS content TEXT;
+ALTER TABLE news ADD COLUMN IF NOT EXISTS image TEXT;
+ALTER TABLE news ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT now();
+ALTER TABLE news ALTER COLUMN date DROP NOT NULL;
+ALTER TABLE news ALTER COLUMN source DROP NOT NULL;
+ALTER TABLE news ALTER COLUMN category DROP NOT NULL;
+
+-- venues: add missing columns + make nullable
+ALTER TABLE venues ADD COLUMN IF NOT EXISTS image TEXT;
+ALTER TABLE venues ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT now();
+ALTER TABLE venues ALTER COLUMN name DROP NOT NULL;
+ALTER TABLE venues ALTER COLUMN city DROP NOT NULL;
+ALTER TABLE venues ALTER COLUMN country DROP NOT NULL;
+ALTER TABLE venues ALTER COLUMN address DROP NOT NULL;
+ALTER TABLE venues ALTER COLUMN "type" DROP NOT NULL;
+ALTER TABLE venues ALTER COLUMN capacity DROP NOT NULL;
+ALTER TABLE venues ALTER COLUMN price_range DROP NOT NULL;
+ALTER TABLE venues ALTER COLUMN amenities DROP NOT NULL;
+ALTER TABLE venues ALTER COLUMN description DROP NOT NULL;
+ALTER TABLE venues ALTER COLUMN url DROP NOT NULL;
+ALTER TABLE venues ALTER COLUMN source DROP NOT NULL;
+ALTER TABLE venues ALTER COLUMN ai_extracted DROP NOT NULL;
+ALTER TABLE venues ALTER COLUMN published_at DROP NOT NULL;
