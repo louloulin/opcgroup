@@ -3,6 +3,8 @@ import { createHmac } from "crypto";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { getAdminClient } from "@/lib/supabase/admin";
 import { parseZip } from "@/lib/portability/zip";
+import { requireSecret, MissingRequiredEnvError } from "@/lib/env";
+import { logError } from "@/lib/observability/log";
 
 export const dynamic = "force-dynamic";
 
@@ -20,6 +22,14 @@ const SUPPORTED_SCHEMA = "opc-export/v1";
  * on (table, id) collision based on updated_at/created_at.
  */
 export async function POST(req: Request) {
+  try {
+    requireSecret("SUPABASE_SERVICE_ROLE_KEY");
+  } catch (e) {
+    if (e instanceof MissingRequiredEnvError) {
+      return NextResponse.json({ error: `${e.envName} required` }, { status: 503 });
+    }
+    throw e;
+  }
   const supabase = await createServerSupabase();
   if (!supabase) {
     return NextResponse.json({ error: "Supabase not configured" }, { status: 503 });
@@ -143,7 +153,7 @@ export async function POST(req: Request) {
 }
 
 function signManifest(manifestJson: string): string {
-  const secret = process.env.SUPABASE_SERVICE_ROLE_KEY || "dev-secret";
+  const secret = requireSecret("SUPABASE_SERVICE_ROLE_KEY");
   const hmac = createHmac("sha256", secret).update(manifestJson).digest("hex");
   return `hmac-sha256=${hmac}`;
 }

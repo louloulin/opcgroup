@@ -1,4 +1,5 @@
 import { createClient } from "./client";
+import { likePattern } from "./escape";
 
 /**
  * Browser/App-side Supabase data helpers.
@@ -78,7 +79,10 @@ export async function listCommunityNotes(opts: {
       .eq("visibility", "public")
       .order("created_at", { ascending: false });
     if (opts.topic) q = q.eq("topic", opts.topic);
-    if (opts.search) q = q.or(`title.ilike.%${opts.search}%,body.ilike.%${opts.search}%`);
+    if (opts.search) {
+      const pattern = likePattern(opts.search, "contains");
+      q = q.or(`title.ilike.${pattern},body.ilike.${pattern}`);
+    }
     if (opts.limit)
       q = q.range(opts.offset ?? 0, (opts.offset ?? 0) + opts.limit - 1);
     const { data, error } = await q;

@@ -29,7 +29,6 @@ export default function NewNotePage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          author_id: "demo-user",
           title: title || null,
           body,
           topic: topic || null,

@@ -33,7 +33,6 @@ export default function NewQuotePage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          bidder_id: "demo-bidder",
           bidder_kind: bidderKind,
           price_cents: Math.round(priceYuan * 100),
           delivery_days: parseInt(deliveryDays, 10) || 7,

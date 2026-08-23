@@ -1,5 +1,6 @@
 import { createServerSupabase } from "./server";
 import { getAdminClient } from "./admin";
+import { likePattern } from "./escape";
 
 /**
  * Get a Supabase client for read paths. Tries server-context (cookie-bound) first,
@@ -438,7 +439,10 @@ export async function listCommunityNotesSafe(
       .eq("visibility", "public")
       .order("created_at", { ascending: false });
     if (opts.topic) q = q.eq("topic", opts.topic);
-    if (opts.search) q = q.or(`title.ilike.%${opts.search}%,body.ilike.%${opts.search}%`);
+    if (opts.search) {
+      const pattern = likePattern(opts.search, "contains");
+      q = q.or(`title.ilike.${pattern},body.ilike.${pattern}`);
+    }
     if (opts.limit) q = q.range(opts.offset ?? 0, (opts.offset ?? 0) + opts.limit - 1);
     const { data } = await q;
     return (data ?? []) as unknown as CommunityNote[];
@@ -514,7 +518,10 @@ export async function listMarketplaceListingsSafe(
     if (opts.status) q = q.eq("status", opts.status);
     else q = q.eq("status", "open");
     if (opts.category) q = q.eq("category", opts.category);
-    if (opts.search) q = q.or(`title.ilike.%${opts.search}%,description.ilike.%${opts.search}%`);
+    if (opts.search) {
+      const pattern = likePattern(opts.search, "contains");
+      q = q.or(`title.ilike.${pattern},description.ilike.${pattern}`);
+    }
     if (opts.limit) q = q.range(opts.offset ?? 0, (opts.offset ?? 0) + opts.limit - 1);
     const { data } = await q;
     return (data ?? []) as unknown as MarketplaceListing[];

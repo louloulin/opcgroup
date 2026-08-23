@@ -1,4 +1,5 @@
 import { createHash } from "crypto";
+import { requireSecret } from "@/lib/env";
 
 /**
  * Generate a stable fingerprint for anon visitors from request headers.
@@ -13,7 +14,7 @@ export function getFingerprint(headers: Headers, userId?: string | null): string
   if (userId) {
     // Salt with a per-deploy secret so user IDs are not directly visible
     // in places that store fingerprints (likes, view_log).
-    const salt = process.env.OPC_FINGERPRINT_SALT || "opc-default-salt";
+    const salt = requireSecret("OPC_FINGERPRINT_SALT");
     return createHash("sha256").update(`user|${salt}|${userId}`).digest("hex");
   }
   const ip =

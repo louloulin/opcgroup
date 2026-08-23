@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getAdminClient } from "@/lib/supabase/admin";
+import { likePattern } from "@/lib/supabase/escape";
 
 export const dynamic = "force-dynamic";
 
@@ -16,7 +17,10 @@ export async function GET(req: Request) {
   const limit = Math.min(100, Math.max(1, Number(url.searchParams.get("limit")) || 50));
 
   let q = sb.from("community_topics").select("*").order("note_count", { ascending: false }).limit(limit);
-  if (search) q = q.or(`name.ilike.%${search}%,slug.ilike.%${search}%`);
+  if (search) {
+    const pattern = likePattern(search, "contains");
+    q = q.or(`name.ilike.${pattern},slug.ilike.${pattern}`);
+  }
 
   const { data, error } = await q;
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });

@@ -20,6 +20,7 @@ import { Badge } from "@/components/ui/badge";
 import { ChatMessage } from "@/components/chat/chat-message";
 import { ChatInput } from "@/components/chat/chat-input";
 import { PageTransition } from "@/components/navigation/page-transition";
+import { logError } from "@/lib/observability/log";
 function getOrCreateThreadId(): string {
   if (typeof window === "undefined") return "ssr-thread";
   const k = "opc-thread-id";
@@ -99,7 +100,9 @@ export default function ChatPage() {
               setMessages((m) => m.map((x) => x.id === aiMsgId ? { ...x, provider: activeModel?.provider, model: activeModel?.model } : x));
             }
             if (payload.type === "error") setError(payload.message ?? "stream error");
-          } catch {}
+          } catch (e) {
+            logError("chat-client/parseFrame", e, { frame: line.slice(0, 80) });
+          }
         }
       }
     } catch (e) {

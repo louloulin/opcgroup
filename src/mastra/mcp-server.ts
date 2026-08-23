@@ -14,6 +14,7 @@
 import { MCPServer } from "@mastra/mcp";
 import { z } from "zod";
 import { getAdminClient } from "@/lib/supabase/admin";
+import { likePattern } from "@/lib/supabase/escape";
 
 type ToolInput<T> = { context: T };
 
@@ -62,10 +63,11 @@ const server = new MCPServer({
       execute: async ({ context }: ToolInput<{ q: string; limit: number }>) => {
         const admin = getAdminClient();
         if (!admin) return { items: [] };
+        const pattern = likePattern(context.q, "contains");
         const { data } = await admin
           .from("extracted_items")
           .select("id, title, summary, url, target_type")
-          .or(`title.ilike.%${context.q}%,summary.ilike.%${context.q}%`)
+          .or(`title.ilike.${pattern},summary.ilike.${pattern}`)
           .limit(context.limit);
         return { items: data ?? [] };
       },

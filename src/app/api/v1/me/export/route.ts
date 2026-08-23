@@ -3,6 +3,8 @@ import { createHmac } from "crypto";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { getAdminClient } from "@/lib/supabase/admin";
 import { buildZip } from "@/lib/portability/zip";
+import { requireSecret, MissingRequiredEnvError } from "@/lib/env";
+import { logError } from "@/lib/observability/log";
 
 export const dynamic = "force-dynamic";
 
@@ -26,6 +28,14 @@ const EXPORT_MANIFEST_TYPE = "opc-user-export";
  * Phase 4 adds federation metadata.
  */
 export async function GET(req: Request) {
+  try {
+    requireSecret("SUPABASE_SERVICE_ROLE_KEY");
+  } catch (e) {
+    if (e instanceof MissingRequiredEnvError) {
+      return NextResponse.json({ error: `${e.envName} required` }, { status: 503 });
+    }
+    throw e;
+  }
   const supabase = await createServerSupabase();
   if (!supabase) {
     return NextResponse.json({ error: "Supabase not configured" }, { status: 503 });
@@ -119,12 +129,12 @@ export async function GET(req: Request) {
 }
 
 async function hmacUserId(userId: string): Promise<string> {
-  const secret = process.env.SUPABASE_SERVICE_ROLE_KEY || "dev-secret";
+  const secret = requireSecret("SUPABASE_SERVICE_ROLE_KEY");
   return createHmac("sha256", secret).update(userId).digest("hex").slice(0, 16);
 }
 
 function signManifest(manifestJson: string): string {
-  const secret = process.env.SUPABASE_SERVICE_ROLE_KEY || "dev-secret";
+  const secret = requireSecret("SUPABASE_SERVICE_ROLE_KEY");
   const hmac = createHmac("sha256", secret).update(manifestJson).digest("hex");
   return `hmac-sha256=${hmac}`;
 }

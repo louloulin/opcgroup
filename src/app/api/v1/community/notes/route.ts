@@ -1,5 +1,8 @@
 import { NextResponse } from "next/server";
 import { getAdminClient } from "@/lib/supabase/admin";
+import { requireUser } from "@/lib/auth/guard";
+import { recordAudit } from "@/lib/audit/record";
+import { likePattern } from "@/lib/supabase/escape";
 
 export const dynamic = "force-dynamic";
 
@@ -36,7 +39,8 @@ export async function GET(req: Request) {
   if (topic) query = query.eq("topic", topic);
   if (author_id) query = query.eq("author_id", author_id);
   if (search) {
-    query = query.or(`title.ilike.%${search}%,body.ilike.%${search}%`);
+    const pattern = likePattern(search, "contains");
+    query = query.or(`title.ilike.${pattern},body.ilike.${pattern}`);
   }
 
   const { data, error } = await query;
@@ -53,6 +57,8 @@ export async function GET(req: Request) {
  * Publish a new note.
  */
 export async function POST(req: Request) {
+  const guard = await requireUser(req);
+  if (guard instanceof NextResponse) return guard;
   const sb = getAdminClient();
   if (!sb) return NextResponse.json({ error: "supabase_not_configured" }, { status: 503 });
 
@@ -60,21 +66,20 @@ export async function POST(req: Request) {
   try { body = await req.json(); }
   catch { return NextResponse.json({ error: "invalid_json" }, { status: 400 }); }
 
-  const { author_id, title, body: noteBody, images, cover_image, topic, tags, visibility } = body;
+  const { title, body: noteBody, images, cover_image, topic, tags, visibility } = body;
 
-  if (!author_id) return NextResponse.json({ error: "author_id required" }, { status: 400 });
   if (!noteBody || typeof noteBody !== "string" || noteBody.length < 5) {
     return NextResponse.json({ error: "body required, min 5 chars" }, { status: 400 });
   }
 
   const row = {
-    author_id,
+    author_id: guard.id,
     title: typeof title === "string" ? title : null,
     body: noteBody,
-    images: Array.isArray(images) ? images.filter(x => typeof x === "string") : [],
+    images: Array.isArray(images) ? images.filter((x) => typeof x === "string") : [],
     cover_image: typeof cover_image === "string" ? cover_image : null,
     topic: typeof topic === "string" ? topic : null,
-    tags: Array.isArray(tags) ? tags.filter(x => typeof x === "string") : [],
+    tags: Array.isArray(tags) ? tags.filter((x) => typeof x === "string") : [],
     visibility: ["public", "followers", "private"].includes(visibility as string) ? visibility : "public",
   };
 
@@ -84,5 +89,16 @@ export async function POST(req: Request) {
     .select()
     .single();
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+
+  await recordAudit({
+    subjectKind: "user",
+    subjectId: guard.id,
+    action: "community.create_note",
+    targetKind: "community_note",
+    targetId: data.id,
+    metadata: { topic, visibility: row.visibility },
+    req,
+  });
+
   return NextResponse.json({ note: data }, { status: 201 });
 }

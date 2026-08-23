@@ -3,6 +3,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Bot, Star, Zap, ArrowLeft } from "lucide-react";
 import Link from "next/link";
+import { logError } from "@/lib/observability/log";
 
 type Agent = {
   id: string;
@@ -26,7 +27,9 @@ async function fetchAgent(id: string): Promise<Agent | null> {
     const json = await res.json();
     const found = (json.agents ?? []).find((a: { id: string }) => a.id === id);
     if (found) return found as Agent;
-  } catch { /* ignore */ }
+  } catch (e) {
+    logError("agents/[id]/lookup", e, { id });
+  }
   // Fallback: synthetic agent (for MVP showcase)
   return {
     id,

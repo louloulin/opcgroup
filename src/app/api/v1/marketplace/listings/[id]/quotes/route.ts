@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { getAdminClient } from "@/lib/supabase/admin";
+import { requireUser } from "@/lib/auth/guard";
+import { recordAudit } from "@/lib/audit/record";
 
 export const dynamic = "force-dynamic";
 
@@ -17,6 +19,8 @@ export const dynamic = "force-dynamic";
  *   - auto_generated (boolean)
  */
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
+  const guard = await requireUser(req);
+  if (guard instanceof NextResponse) return guard;
   const { id } = await ctx.params;
   const sb = getAdminClient();
   if (!sb) return NextResponse.json({ error: "supabase_not_configured" }, { status: 503 });
@@ -25,7 +29,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   try { body = await req.json(); }
   catch { return NextResponse.json({ error: "invalid_json" }, { status: 400 }); }
 
-  const { bidder_id, bidder_kind, agent_id, price_cents, delivery_days, proposal, auto_generated, trust_score } = body;
+  const { bidder_kind, agent_id, price_cents, delivery_days, proposal, auto_generated, trust_score } = body;
 
   if (typeof price_cents !== "number" || price_cents < 0) {
     return NextResponse.json({ error: "price_cents required" }, { status: 400 });
@@ -44,7 +48,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
 
   const row = {
     listing_id: id,
-    bidder_id: typeof bidder_id === "string" ? bidder_id : null,
+    bidder_id: guard.id,
     bidder_kind,
     agent_id: typeof agent_id === "string" ? agent_id : null,
     price_cents,
@@ -63,5 +67,16 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     .single();
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+
+  await recordAudit({
+    subjectKind: "user",
+    subjectId: guard.id,
+    action: "marketplace.create_quote",
+    targetKind: "marketplace_quote",
+    targetId: data.id,
+    metadata: { listing_id: id, bidder_kind, agent_id },
+    req,
+  });
+
   return NextResponse.json({ quote: data }, { status: 201 });
 }

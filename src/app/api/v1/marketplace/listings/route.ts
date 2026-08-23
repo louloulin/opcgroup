@@ -1,5 +1,8 @@
 import { NextResponse } from "next/server";
 import { getAdminClient } from "@/lib/supabase/admin";
+import { requireUser } from "@/lib/auth/guard";
+import { recordAudit } from "@/lib/audit/record";
+import { likePattern } from "@/lib/supabase/escape";
 
 export const dynamic = "force-dynamic";
 
@@ -44,9 +47,8 @@ export async function GET(req: Request) {
   if (status) query = query.eq("status", status);
   if (category) query = query.eq("category", category);
   if (search) {
-    query = query.or(
-      `title.ilike.%${search}%,description.ilike.%${search}%`
-    );
+    const pattern = likePattern(search, "contains");
+    query = query.or(`title.ilike.${pattern},description.ilike.${pattern}`);
   }
 
   const { data, error } = await query;
@@ -67,6 +69,9 @@ export async function GET(req: Request) {
  * Auth required (uses author_id from session, or anon for trial).
  */
 export async function POST(req: Request) {
+  const guard = await requireUser(req);
+  if (guard instanceof NextResponse) return guard;
+
   const sb = getAdminClient();
   if (!sb) {
     return NextResponse.json({ error: "supabase_not_configured" }, { status: 503 });
@@ -80,7 +85,7 @@ export async function POST(req: Request) {
   }
 
   const { kind, title, description, budget_cents, currency, category, tags,
-    agent_required, human_required, deadline, author_id } = body;
+    agent_required, human_required, deadline } = body;
 
   if (!kind || (kind !== "demand" && kind !== "service")) {
     return NextResponse.json({ error: "kind must be 'demand' or 'service'" }, { status: 400 });
@@ -99,8 +104,8 @@ export async function POST(req: Request) {
     budget_cents: Number(budget_cents) || 0,
     currency: typeof currency === "string" ? currency : "CNY",
     category: typeof category === "string" ? category : null,
-    tags: Array.isArray(tags) ? tags.filter(t => typeof t === "string") : [],
-    author_id: typeof author_id === "string" ? author_id : null,
+    tags: Array.isArray(tags) ? tags.filter((t) => typeof t === "string") : [],
+    author_id: guard.id,
     agent_required: Boolean(agent_required),
     human_required: Boolean(human_required),
     deadline: typeof deadline === "string" ? deadline : null,
@@ -116,6 +121,16 @@ export async function POST(req: Request) {
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
+
+  await recordAudit({
+    subjectKind: "user",
+    subjectId: guard.id,
+    action: "marketplace.create_listing",
+    targetKind: "marketplace_listing",
+    targetId: data.id,
+    metadata: { kind, has_agent: Boolean(agent_required) },
+    req,
+  });
 
   return NextResponse.json({ listing: data }, { status: 201 });
 }

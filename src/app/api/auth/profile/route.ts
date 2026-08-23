@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerSupabase } from "@/lib/supabase/server";
+import { logError } from "@/lib/observability/log";
 
 export const dynamic = "force-dynamic";
 
@@ -87,7 +88,9 @@ export async function GET() {
     );
     const { data: profile } = await admin.from("users").select("role").eq("id", user.id).maybeSingle();
     if (profile?.role) role = profile.role;
-  } catch {}
+  } catch (e) {
+    logError("auth/profile/roleLookup", e, { userId: user.id });
+  }
 
   return NextResponse.json({
     ok: true,

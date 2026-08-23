@@ -12,6 +12,7 @@ import { resolveModel } from "@/lib/agent/providers";
 import { createServerSupabase } from "@/lib/supabase/server";
 import type { ChatMessage, ProviderName } from "@/lib/agent/providers";
 import { DEFAULT_BASE_URL } from "@/lib/agent/providers/types";
+import { logError } from "@/lib/observability/log";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -63,7 +64,9 @@ async function resolveUserModel(): Promise<Resolved | null> {
         temperature: 0,
       };
     }
-  } catch {}
+  } catch (e) {
+    logError("chat-v2/resolveModel", e);
+  }
   return null;
 }
 
@@ -143,7 +146,9 @@ export async function POST(req: Request) {
       if (admin) {
         await admin.from("ai_models").update({ last_used_at: new Date().toISOString(), last_error: null }).eq("id", model.id);
       }
-    } catch {}
+    } catch (e) {
+      logError("chat-v2/clearLastError", e, { modelId: model.id });
+    }
   }
 
   const stream = new ReadableStream<Uint8Array>({
@@ -211,7 +216,9 @@ function extractTextChunk(line: string, provider: string): string {
       try {
         const j = JSON.parse(payload);
         if (j.type === "content_block_delta" && j.delta?.type === "text_delta") return String(j.delta.text);
-      } catch {}
+      } catch (e) {
+        logError("chat-v2/parseAnthropic", e, { payload: payload.slice(0, 80) });
+      }
     }
     return "";
   }
@@ -221,7 +228,9 @@ function extractTextChunk(line: string, provider: string): string {
     try {
       const j = JSON.parse(payload);
       return String(j.choices?.[0]?.delta?.content ?? j.choices?.[0]?.text ?? "");
-    } catch {}
+    } catch (e) {
+      logError("chat-v2/parseOpenAI", e, { payload: payload.slice(0, 80) });
+    }
   }
   return "";
 }

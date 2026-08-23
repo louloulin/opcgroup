@@ -47,7 +47,6 @@ export default function NewListingPage() {
           tags: tags.split(",").map((t) => t.trim()).filter(Boolean),
           agent_required: agentRequired,
           human_required: humanRequired,
-          author_id: "demo-user",
         }),
       });
 
