@@ -26,6 +26,34 @@
   - `getFingerprint()` accepts optional `userId` for cross-device stable
     identity, salted with `OPC_FINGERPRINT_SALT`.
 
+### Added — Phase 1 · DID identity bridge (RFC-001)
+- `user_identities` table (RLS-protected, partial unique index on
+  `(user_id) WHERE is_primary` enforces exactly one primary DID per user)
+  with triggers + `opc_set_primary_identity` RPC for atomic primary flip.
+- `agent_identities` table holding `did:key` public keys + pgcrypto-encrypted
+  Ed25519 private keys, with `opc_encrypt_agent_key` / `opc_decrypt_agent_key`
+  helpers and a one-shot `opc_register_agent_identity` RPC.
+- Identity library at `src/lib/identity/{did,siwe,wechat,agent-key}.ts`
+  (zero-dep DID parser, base58btc codec, SIWE builder + viem verifier,
+  WeChat OAuth helpers, WebCrypto Ed25519).
+- API routes:
+  - `GET  /api/v1/identity/dids`        — list caller's DIDs
+  - `POST /api/v1/identity/dids/wallet` — bind did:pkh via SIWE
+  - `GET  /api/v1/auth/siwe/nonce`      — mint single-use nonce
+  - `GET  /api/auth/wechat/start`       — 302 to WeChat authorize
+  - `GET  /api/auth/wechat/callback`    — exchange + upsert
+- `/profile` IdentityCard with method badge + copy-to-clipboard; WeChat
+  button auto-hidden when `WECHAT_APPID` is unset.
+- Export/import bumped to `opc-export/v2`: when the caller has ≥1 DID the
+  zip contains `user_identities.json`; v1 zips still import (backward
+  compatible), and v2 imports stamp every row's `user_id` to the
+  importing user.
+
+### Security
+- All new write paths call `recordAudit()` so identity changes show up in
+  `opc_audit_log`. WeChat state cookie is single-use; SIWE nonce expires
+  after 10 minutes.
+
 ## [0.1.0] - 2026-08-23
 
 ### Added

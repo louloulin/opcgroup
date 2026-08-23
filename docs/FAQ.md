@@ -20,7 +20,7 @@
 **A**: 浏览侧（communities / products / news / radar）公开；用户行为（点赞 / 浏览 / 搜索）用匿名 fingerprint 统计，不关联个人。
 
 ### Q5b: 我能导出 / 导入我自己的数据吗？
-**A**: 可以。在 `/profile` 页底部「数据可携性」面板点「导出我的数据」会下载一个签名 zip（包含你发布的市场需求 / 评价 / 报价 / 社区笔记 / 收藏 + 个人 profile）；点「导入 zip」会把这些内容写回当前账号，跨节点 / 跨账号迁移都能用。Phase 1 上线后还会包含 DID 身份信息。
+**A**: 可以。在 `/profile` 页底部「数据可携性」面板点「导出我的数据」会下载一个签名 zip（包含你发布的市场需求 / 评价 / 报价 / 社区笔记 / 收藏 + 个人 profile + 已绑定 DID）；点「导入 zip」会把这些内容写回当前账号，跨节点 / 跨账号迁移都能用。zip 用 HMAC-SHA256 签名防篡改；签名密钥 = 服务端 `SUPABASE_SERVICE_ROLE_KEY`。
 
 ### Q6: 你们收费吗？
 **A**: 当前免费。v0.5 之后会引入市场抽佣。
@@ -47,6 +47,18 @@
 1. 从 `feat/new-ui` 拉 `feature/YYYYMMDD/<slug>`
 2. 写代码 + 测试
 3. PR，附上 issue 链接
+
+### Q12a: 什么是 DID？为什么我要绑定钱包？
+**A**: DID（Decentralized Identifier，去中心化标识符）是 W3C 标准格式（如 `did:pkh:eip155:1:0xABC...`），用来跨平台携带你的身份。绑定 EVM 钱包后，签名一条 EIP-4361 消息就能把 `did:pkh` 关联到你的账号，**不消耗 gas**，也不上链。后续当你导出数据再换一个新节点导入时，DID 会自动跟着回来，避免「换个平台就从零开始」。
+
+### Q12b: did:pkh 和 ENS 有什么区别？
+**A**: ENS 解析依赖以太坊主网 RPC 和注册商合约；did:pkh 是直接由 (chain_id, address) 派生的字符串，无需链上交互、不依赖任何第三方、永远不会失效。代价是无法反向解析（不能从 did:pkh 推出人类可读的名称）。这是 OPC Group 的主动取舍，详见 `docs/adr/001-identity-methods.md`。
+
+### Q12c: 我绑定错了钱包怎么办？
+**A**: 当前版本没有自助解绑 UI（Phase 2 会加）。请联系管理员或 GitHub Issue 帮忙删除对应 `user_identities` 行。你可以在同一账号下继续绑定新钱包。
+
+### Q12d: 为什么要为 AI 代理发一个 did:key？
+**A**: 让代理的签名可验证。所有 `agent_identities.encrypted_private_key` 都用 pgcrypto (`aes256`) 加密静态存储；只有 service-role 才能解密。Phase 2（代理经济）会用这个能力签发可验证的工具调用记录。
 
 ## 运营
 

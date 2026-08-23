@@ -41,6 +41,11 @@ a `profile.json`, and one JSON file per owned-content table
 (`marketplace_listings`, `marketplace_reviews`, `marketplace_quotes`,
 `community_notes`, `favorites`).
 
+When the calling user has at least one bound DID in `user_identities`, the
+export MUST use schema `opc-export/v2` and include `user_identities.json`.
+Otherwise the export MUST use schema `opc-export/v1` (backward-compatible
+with the Phase 0 implementation).
+
 #### Scenario: Authenticated user downloads their zip
 - **WHEN** an authenticated user requests `GET /api/v1/me/export`
 - **THEN** the response is HTTP 200 with `Content-Type: application/zip`
@@ -64,6 +69,17 @@ a `profile.json`, and one JSON file per owned-content table
 #### Scenario: Source has no "dev-secret"
 - **WHEN** `grep -rn '"dev-secret"' src/app/api/v1/me` is run
 - **THEN** the exit code is 1 (no matches)
+
+#### Scenario: v2 export when caller has a DID
+- **WHEN** an authenticated user with at least one row in `user_identities` requests `GET /api/v1/me/export`
+- **THEN** the response `X-Export-Schema` header is `opc-export/v2`
+- **AND** the zip contains `user_identities.json`
+- **AND** the `manifest.schema` field equals `opc-export/v2`
+
+#### Scenario: v1 export when caller has no DID
+- **WHEN** an authenticated user with zero rows in `user_identities` requests `GET /api/v1/me/export`
+- **THEN** the response `X-Export-Schema` header is `opc-export/v1`
+- **AND** the zip does NOT contain `user_identities.json`
 
 ### Requirement: Users can import their own data
 
@@ -90,6 +106,16 @@ verify the HMAC signature, parse the manifest, and upsert owned rows.
 - **WHEN** `POST /api/v1/me/import` is hit with a multipart zip and `SUPABASE_SERVICE_ROLE_KEY` is unset
 - **THEN** the response is HTTP 503 with `{error: "SUPABASE_SERVICE_ROLE_KEY required"}`
 - **AND** the zip body is discarded
+
+#### Scenario: v1 zip still imports
+- **WHEN** an authenticated user uploads a zip with valid HMAC signature and schema `opc-export/v1`
+- **THEN** the import succeeds without error
+- **AND** no `user_identities` rows are touched (the file is absent)
+
+#### Scenario: v2 import scopes DID rows to the importing user
+- **WHEN** an authenticated user uploads a v2 zip whose `user_identities.json` contains rows with arbitrary `user_id` values
+- **THEN** every imported row's `user_id` is rewritten to the calling `auth.uid()` before upsert
+- **AND** the response `counts.user_identities` reflects the number of rows written
 
 ### Requirement: Profile page exposes export / import controls
 
