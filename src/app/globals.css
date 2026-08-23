@@ -1,0 +1,304 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-opc-sans);
+  --font-mono: var(--font-opc-mono);
+  --font-heading: var(--font-opc-sans);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+
+  /* OpenSpec change: ui-vitality-refresh (Phase 1 — design tokens)
+   * 见 openspec/changes/ui-vitality-refresh/tasks.md Phase 1
+   * 2026-06-27 增加: 玻璃 / 动效缓动 / 品牌色渐变 9 个 token
+   */
+  --color-glass: var(--glass);
+  --color-glass-border: var(--glass-border);
+  --ease-motion: var(--motion-ease);
+  --ease-spring: var(--motion-spring);
+  --animate-fade-in: fade-in 0.5s var(--motion-ease) both;
+  --animate-slide-up: slide-up 0.5s var(--motion-ease) both;
+  --animate-shimmer: shimmer 1.6s linear infinite;
+}
+
+:root {
+  --font-opc-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-opc-mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.145 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.145 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.145 0 0);
+  --primary: oklch(0.205 0 0);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.97 0 0);
+  --secondary-foreground: oklch(0.205 0 0);
+  --muted: oklch(0.97 0 0);
+  --muted-foreground: oklch(0.556 0 0);
+  --accent: oklch(0.97 0 0);
+  --accent-foreground: oklch(0.205 0 0);
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: oklch(0.922 0 0);
+  --input: oklch(0.922 0 0);
+  --ring: oklch(0.708 0 0);
+  --chart-1: oklch(0.87 0 0);
+  --chart-2: oklch(0.556 0 0);
+  --chart-3: oklch(0.439 0 0);
+  --chart-4: oklch(0.371 0 0);
+  --chart-5: oklch(0.269 0 0);
+  --radius: 0.625rem;
+  --sidebar: oklch(0.985 0 0);
+  --sidebar-foreground: oklch(0.145 0 0);
+  --sidebar-primary: oklch(0.205 0 0);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.97 0 0);
+  --sidebar-accent-foreground: oklch(0.205 0 0);
+  --sidebar-border: oklch(0.922 0 0);
+  --sidebar-ring: oklch(0.708 0 0);
+
+  /* Glass + motion + brand tokens (light) */
+  --glass: rgb(255 255 255 / 0.6);
+  --glass-border: rgb(255 255 255 / 0.18);
+  --motion-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --motion-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --brand-gradient-1: linear-gradient(135deg, oklch(0.7 0.15 240), oklch(0.7 0.15 280));
+  --brand-gradient-2: linear-gradient(135deg, oklch(0.7 0.18 30), oklch(0.7 0.18 60));
+  --brand-gradient-3: linear-gradient(135deg, oklch(0.7 0.15 160), oklch(0.7 0.15 200));
+}
+
+.dark {
+  --background: oklch(0.145 0 0);
+  --foreground: oklch(0.985 0 0);
+  --card: oklch(0.205 0 0);
+  --card-foreground: oklch(0.985 0 0);
+  --popover: oklch(0.205 0 0);
+  --popover-foreground: oklch(0.985 0 0);
+  --primary: oklch(0.922 0 0);
+  --primary-foreground: oklch(0.205 0 0);
+  --secondary: oklch(0.269 0 0);
+  --secondary-foreground: oklch(0.985 0 0);
+  --muted: oklch(0.269 0 0);
+  --muted-foreground: oklch(0.708 0 0);
+  --accent: oklch(0.269 0 0);
+  --accent-foreground: oklch(0.985 0 0);
+  --destructive: oklch(0.704 0.191 22.216);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(0.556 0 0);
+  --chart-1: oklch(0.87 0 0);
+  --chart-2: oklch(0.556 0 0);
+  --chart-3: oklch(0.439 0 0);
+  --chart-4: oklch(0.371 0 0);
+  --chart-5: oklch(0.269 0 0);
+  --sidebar: oklch(0.205 0 0);
+  --sidebar-foreground: oklch(0.985 0 0);
+  --sidebar-primary: oklch(0.488 0.243 264.376);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.269 0 0);
+  --sidebar-accent-foreground: oklch(0.985 0 0);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.556 0 0);
+
+  /* Glass + motion tokens (dark) — brand gradients 同亮色不变 */
+  --glass: rgb(20 20 20 / 0.4);
+  --glass-border: rgb(255 255 255 / 0.08);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  html {
+    @apply font-sans antialiased;
+  }
+}
+
+/* OpenSpec change: ui-vitality-refresh (Phase 1 — animation keyframes)
+ * 0 JS 依赖，CSS-only 入场/微动效，符合"最佳最小方式"
+ */
+@keyframes fade-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+@keyframes slide-up {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes shimmer {
+  0%   { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+/* Stagger entry — children get animation-delay automatically */
+.stagger > * {
+  animation: slide-up 0.5s var(--motion-ease) both;
+}
+.stagger > *:nth-child(1)  { animation-delay: 0.00s; }
+.stagger > *:nth-child(2)  { animation-delay: 0.05s; }
+.stagger > *:nth-child(3)  { animation-delay: 0.10s; }
+.stagger > *:nth-child(4)  { animation-delay: 0.15s; }
+.stagger > *:nth-child(5)  { animation-delay: 0.20s; }
+.stagger > *:nth-child(6)  { animation-delay: 0.25s; }
+.stagger > *:nth-child(7)  { animation-delay: 0.30s; }
+.stagger > *:nth-child(8)  { animation-delay: 0.35s; }
+.stagger > *:nth-child(9)  { animation-delay: 0.40s; }
+.stagger > *:nth-child(10) { animation-delay: 0.45s; }
+
+/* Glass utility */
+.glass {
+  background: var(--glass);
+  backdrop-filter: blur(12px) saturate(150%);
+  -webkit-backdrop-filter: blur(12px) saturate(150%);
+  border: 1px solid var(--glass-border);
+}
+
+/* Brand gradient utilities */
+.bg-aurora-1 { background: var(--brand-gradient-1); }
+.bg-aurora-2 { background: var(--brand-gradient-2); }
+.bg-aurora-3 { background: var(--brand-gradient-3); }
+
+/* Reduced motion — respect user preference */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+  .stagger > * { animation: none; }
+}
+
+/* Safe area for mobile bottom nav */
+.safe-area-bottom {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* OpenSpec change: ui-vitality-refresh (Phase 2 — brand color scale)
+ * Violet primary 50-950 + cyan accent, mapped through shadcn tokens.
+ * Keeps shadcn component contract intact while expressing brand.
+ */
+:root {
+  --brand-50:  oklch(0.97 0.02 285);
+  --brand-100: oklch(0.93 0.04 285);
+  --brand-200: oklch(0.87 0.07 285);
+  --brand-300: oklch(0.79 0.12 285);
+  --brand-400: oklch(0.70 0.17 285);
+  --brand-500: oklch(0.61 0.21 285);
+  --brand-600: oklch(0.53 0.23 285); /* primary */
+  --brand-700: oklch(0.45 0.21 285);
+  --brand-800: oklch(0.37 0.18 285);
+  --brand-900: oklch(0.29 0.14 285);
+  --brand-950: oklch(0.18 0.09 285);
+
+  --brand-accent-50:  oklch(0.97 0.02 195);
+  --brand-accent-100: oklch(0.93 0.05 195);
+  --brand-accent-300: oklch(0.78 0.12 195);
+  --brand-accent-500: oklch(0.62 0.15 195);
+  --brand-accent-600: oklch(0.55 0.16 195);
+  --brand-accent-900: oklch(0.28 0.08 195);
+
+  /* Motion tokens — referenced by JS components and CSS alike */
+  --motion-duration-fast:   150ms;
+  --motion-duration-base:   220ms;
+  --motion-duration-slow:   450ms;
+  --motion-duration-slower: 700ms;
+  --motion-ease-snap: cubic-bezier(0.2, 0, 0, 1);
+  --motion-ease-out-quart: cubic-bezier(0.16, 1, 0.3, 1);
+  --motion-ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+.dark {
+  --brand-50:  oklch(0.20 0.04 285);
+  --brand-100: oklch(0.24 0.05 285);
+  --brand-200: oklch(0.30 0.07 285);
+  --brand-300: oklch(0.40 0.12 285);
+  --brand-400: oklch(0.55 0.18 285); /* primary in dark */
+  --brand-500: oklch(0.65 0.22 285);
+  --brand-600: oklch(0.70 0.22 285);
+  --brand-700: oklch(0.74 0.19 285);
+  --brand-800: oklch(0.80 0.14 285);
+  --brand-900: oklch(0.88 0.08 285);
+  --brand-950: oklch(0.95 0.04 285);
+}
+
+/* Pulse — for status indicators on admin dashboard */
+@keyframes opc-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50%      { opacity: 0.55; transform: scale(0.92); }
+}
+.pulse-status {
+  animation: opc-pulse 1.6s var(--motion-ease-out-quart) infinite;
+}
+
+/* Subtle background drift on hero/aurora sections */
+@keyframes opc-drift {
+  0%   { transform: translate3d(0, 0, 0); }
+  50%  { transform: translate3d(2%, -1.5%, 0); }
+  100% { transform: translate3d(0, 0, 0); }
+}
+.aurora-drift {
+  animation: opc-drift 14s var(--motion-ease-in-out) infinite;
+}
+
+/* Number tick — used as a fallback for non-JS counters */
+@keyframes opc-tick {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.tick-in { animation: opc-tick var(--motion-duration-base) var(--motion-ease-out-quart) both; }
+
+/* Card hover lift shared across card components */
+.card-hover {
+  transition:
+    transform var(--motion-duration-base) var(--motion-ease-out-quart),
+    box-shadow var(--motion-duration-base) var(--motion-ease-out-quart),
+    border-color var(--motion-duration-base) var(--motion-ease-out-quart);
+}
+.card-hover:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 32px -16px var(--brand-500);
+}
