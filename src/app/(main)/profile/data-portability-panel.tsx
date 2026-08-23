@@ -131,6 +131,9 @@ export function DataPortabilityPanel() {
               <li>报价：{lastImport.counts.marketplace_quotes ?? 0} 条</li>
               <li>社区笔记：{lastImport.counts.community_notes ?? 0} 条</li>
               <li>收藏：{lastImport.counts.favorites ?? 0} 条</li>
+              {typeof lastImport.counts.user_identities === "number" && (
+                <li>去中心化身份：{lastImport.counts.user_identities ?? 0} 个</li>
+              )}
               <li>跳过（非本人创建）：{lastImport.skipped} 条</li>
             </ul>
           </div>

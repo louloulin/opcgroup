@@ -10,6 +10,7 @@ import { User, Mail, Shield, Settings, LogOut } from "lucide-react";
 import Link from "next/link";
 import { UpdateProfileForm } from "./update-form";
 import { DataPortabilityPanel } from "./data-portability-panel";
+import { IdentityCard } from "./identity-card";
 
 export const dynamic = "force-dynamic";
 
@@ -70,6 +71,8 @@ export default async function ProfilePage() {
             <UpdateProfileForm currentName={user.display_name || ""} />
           </CardContent>
         </Card>
+
+        <IdentityCard userId={user.id} />
 
         <DataPortabilityPanel />
 

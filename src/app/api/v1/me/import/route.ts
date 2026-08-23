@@ -8,7 +8,7 @@ import { logError } from "@/lib/observability/log";
 
 export const dynamic = "force-dynamic";
 
-const SUPPORTED_SCHEMA = "opc-export/v1";
+const SUPPORTED_SCHEMAS = new Set(["opc-export/v1", "opc-export/v2"]);
 
 /**
  * POST /api/v1/me/import — Imports a previously exported zip.
@@ -20,6 +20,10 @@ const SUPPORTED_SCHEMA = "opc-export/v1";
  * Phase 0 strategy: write-back to user-owned tables only. Rows are filtered
  * by checking the per-table owner column matches the current user. last-write-wins
  * on (table, id) collision based on updated_at/created_at.
+ *
+ * Phase 1: when the manifest schema is `opc-export/v2`, also import
+ * `user_identities.json`, scoping each row to the calling user (we never
+ * import another user's DIDs into the current user's account).
  */
 export async function POST(req: Request) {
   try {
@@ -86,9 +90,9 @@ export async function POST(req: Request) {
   }
 
   const manifest = JSON.parse(manifestRaw);
-  if (manifest.schema !== SUPPORTED_SCHEMA) {
+  if (!SUPPORTED_SCHEMAS.has(manifest.schema)) {
     return NextResponse.json(
-      { error: `Unsupported schema: ${manifest.schema}; supported: ${SUPPORTED_SCHEMA}` },
+      { error: `Unsupported schema: ${manifest.schema}; supported: ${Array.from(SUPPORTED_SCHEMAS).join(", ")}` },
       { status: 400 }
     );
   }
@@ -104,6 +108,7 @@ export async function POST(req: Request) {
       marketplace_quotes: 0,
       community_notes: 0,
       favorites: 0,
+      user_identities: 0,
     },
     skipped: 0,
   };
@@ -141,15 +146,61 @@ export async function POST(req: Request) {
     report.skipped += rows.length - owned.length;
   }
 
+  // v2 only: import user_identities.json, scoped to the calling user.
+  if (manifest.schema === "opc-export/v2") {
+    const raw = entries["user_identities.json"]?.toString("utf8");
+    if (raw) {
+      let rows: Array<Record<string, unknown>>;
+      try {
+        rows = JSON.parse(raw);
+      } catch {
+        report.skipped += 1;
+        rows = [];
+      }
+      const imported = await importIdentities(admin, user.id, rows);
+      report.counts.user_identities = imported;
+      report.skipped += rows.length - imported;
+    }
+  }
+
   // Audit log
-  await admin.from("audit_log").insert({
+  await admin.from("audit_log" as never).insert({
     action: "user.import",
     actor_id: user.id,
-    node_id: report.node_id,
-    metadata: { counts: report.counts, skipped: report.skipped },
-  }).then(() => null, () => null);
+    payload: { counts: report.counts, skipped: report.skipped, schema: manifest.schema },
+  } as never).then(() => null, () => null);
 
   return NextResponse.json(report);
+}
+
+async function importIdentities(
+  admin: ReturnType<typeof getAdminClient>,
+  userId: string,
+  rows: Array<Record<string, unknown>>
+): Promise<number> {
+  if (!admin || rows.length === 0) return 0;
+  // Stamp every row with the importing user's id so we never link another
+  // user's DID into the current user's account. Strip user_id from input.
+  const stamped = rows.map((r) => ({
+    user_id: userId,
+    did: String(r.did ?? ""),
+    method: String(r.method ?? ""),
+    chain_id: r.chain_id ?? null,
+    address: r.address ?? null,
+    public_key: r.public_key ?? null,
+    is_primary: !!r.is_primary,
+    verified_at: r.verified_at ?? new Date().toISOString(),
+    metadata: (r.metadata as Record<string, unknown>) ?? {},
+  })).filter((r) => r.did && r.method);
+  if (stamped.length === 0) return 0;
+  const { data, error } = await admin
+    .from("user_identities" as never)
+    .upsert(stamped as never, { onConflict: "user_id,did", count: "exact" });
+  if (error) {
+    console.error(`[import] upsert user_identities failed:`, (error as { message?: string }).message);
+    return 0;
+  }
+  return Array.isArray(data) ? (data as unknown as unknown[]).length : stamped.length;
 }
 
 function signManifest(manifestJson: string): string {
@@ -166,11 +217,11 @@ async function upsertOwned(
   if (!admin || rows.length === 0) return 0;
   // upsert on primary key (id) — last-write-wins
   const { data, error } = await admin
-    .from(table)
-    .upsert(rows, { onConflict: "id", count: "exact" });
+    .from(table as never)
+    .upsert(rows as never, { onConflict: "id", count: "exact" });
   if (error) {
-    console.error(`[import] upsert ${table} failed:`, error.message);
+    console.error(`[import] upsert ${table} failed:`, (error as { message?: string }).message);
     return 0;
   }
-  return Array.isArray(data) ? data.length : rows.length;
+  return Array.isArray(data) ? (data as unknown as unknown[]).length : rows.length;
 }

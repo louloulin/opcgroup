@@ -8,7 +8,8 @@ import { logError } from "@/lib/observability/log";
 
 export const dynamic = "force-dynamic";
 
-const EXPORT_SCHEMA_VERSION = "opc-export/v1";
+const EXPORT_SCHEMA_V1 = "opc-export/v1";
+const EXPORT_SCHEMA_V2 = "opc-export/v2";
 const EXPORT_MANIFEST_TYPE = "opc-user-export";
 
 /**
@@ -26,6 +27,13 @@ const EXPORT_MANIFEST_TYPE = "opc-user-export";
  *
  * Phase 0 scope (this RFC change). Phase 1 adds user_identities.json (DID).
  * Phase 4 adds federation metadata.
+ *
+ * Schema selection:
+ *   - If the caller has ≥1 bound DID, the manifest schema is `opc-export/v2`
+ *     and `user_identities.json` is included in the zip.
+ *   - Otherwise the manifest schema is `opc-export/v1` (backward-compatible).
+ *
+ * v1 importers continue to work — they ignore the new file.
  */
 export async function GET(req: Request) {
   try {
@@ -56,19 +64,34 @@ export async function GET(req: Request) {
   const exportedAt = new Date().toISOString();
   const nodeId = "opc-main";
 
-  // Parallel fetch of all owned content
-  const [profile, listings, reviews, quotes, notes, favorites] = await Promise.all([
+  // Parallel fetch of all owned content. Identities are pulled last because
+  // the schema version is decided by whether the user has any DID.
+  const [profile, listings, reviews, quotes, notes, favorites, identities] = await Promise.all([
     fetchProfile(admin, user),
     fetchOwned(admin, "marketplace_listings", "author_id", user.id),
     fetchOwned(admin, "marketplace_reviews", "reviewer_id", user.id),
     fetchOwned(admin, "marketplace_quotes", "bidder_id", user.id),
     fetchOwned(admin, "community_notes", "author_id", user.id),
     fetchOwned(admin, "product_likes", "user_id", user.id),
+    fetchIdentities(admin, user.id),
   ]);
+
+  const schema = identities.length > 0 ? EXPORT_SCHEMA_V2 : EXPORT_SCHEMA_V1;
+  const contents: string[] = [
+    "manifest.json",
+    "signature.txt",
+    "profile.json",
+    "marketplace_listings.json",
+    "marketplace_reviews.json",
+    "marketplace_quotes.json",
+    "community_notes.json",
+    "favorites.json",
+  ];
+  if (schema === EXPORT_SCHEMA_V2) contents.push("user_identities.json");
 
   const manifest = {
     type: EXPORT_MANIFEST_TYPE,
-    schema: EXPORT_SCHEMA_VERSION,
+    schema,
     node_id: nodeId,
     user_hash: userHash,
     exported_at: exportedAt,
@@ -78,17 +101,9 @@ export async function GET(req: Request) {
       marketplace_quotes: quotes.length,
       community_notes: notes.length,
       favorites: favorites.length,
+      user_identities: identities.length,
     },
-    contents: [
-      "manifest.json",
-      "signature.txt",
-      "profile.json",
-      "marketplace_listings.json",
-      "marketplace_reviews.json",
-      "marketplace_quotes.json",
-      "community_notes.json",
-      "favorites.json",
-    ],
+    contents,
   };
 
   const manifestJson = JSON.stringify(manifest, null, 2);
@@ -104,16 +119,18 @@ export async function GET(req: Request) {
     "community_notes.json": JSON.stringify(notes, null, 2),
     "favorites.json": JSON.stringify(favorites, null, 2),
   };
+  if (schema === EXPORT_SCHEMA_V2) {
+    files["user_identities.json"] = JSON.stringify(identities, null, 2);
+  }
 
   const zip = buildZip(files);
 
   // Audit log entry (best-effort, does not block export).
-  await admin.from("audit_log").insert({
+  await admin.from("audit_log" as never).insert({
     action: "user.export",
     actor_id: user.id,
-    node_id: nodeId,
-    metadata: { counts: manifest.counts, size_bytes: zip.length },
-  }).then(() => null, () => null);
+    payload: { counts: manifest.counts, size_bytes: zip.length, schema },
+  } as never).then(() => null, () => null);
 
   const filename = `opc-export-${nodeId}-${exportedAt.replace(/[:.]/g, "-")}.zip`;
   return new NextResponse(new Uint8Array(zip), {
@@ -123,7 +140,7 @@ export async function GET(req: Request) {
       "Content-Disposition": `attachment; filename="${filename}"`,
       "Content-Length": String(zip.length),
       "Cache-Control": "no-store",
-      "X-Export-Schema": EXPORT_SCHEMA_VERSION,
+      "X-Export-Schema": schema,
     },
   });
 }
@@ -156,8 +173,30 @@ async function fetchOwned(
 ): Promise<unknown[]> {
   if (!admin) return [];
   const { data } = await admin
-    .from(table)
-    .select("*")
-    .eq(column, userId);
-  return data ?? [];
+    .from(table as never)
+    .select("*" as never)
+    .eq(column as never, userId);
+  return (data as unknown as unknown[]) ?? [];
+}
+
+type IdentityExport = {
+  did: string;
+  method: string;
+  chain_id: number | null;
+  address: string | null;
+  public_key: string | null;
+  is_primary: boolean;
+  verified_at: string | null;
+};
+
+async function fetchIdentities(
+  admin: ReturnType<typeof getAdminClient>,
+  userId: string
+): Promise<IdentityExport[]> {
+  if (!admin) return [];
+  const { data } = await admin
+    .from("user_identities" as never)
+    .select("did, method, chain_id, address, public_key, is_primary, verified_at")
+    .eq("user_id" as never, userId);
+  return (data as unknown as IdentityExport[]) ?? [];
 }
