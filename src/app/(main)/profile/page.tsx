@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { User, Mail, Shield, Settings, LogOut } from "lucide-react";
 import Link from "next/link";
 import { UpdateProfileForm } from "./update-form";
+import { DataPortabilityPanel } from "./data-portability-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -69,6 +70,8 @@ export default async function ProfilePage() {
             <UpdateProfileForm currentName={user.display_name || ""} />
           </CardContent>
         </Card>
+
+        <DataPortabilityPanel />
 
         <div className="flex gap-3">
           <Button variant="outline" className="flex-1 gap-2" asChild>
