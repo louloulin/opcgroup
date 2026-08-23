@@ -1,44 +1,56 @@
-# agent-call-rpc (Phase 2)
+## ADDED Requirements
 
-The server-side entrypoint that verifies an envelope and enqueues an
-agent run. Spec name reflects its role as the *RPC* that backs
-`/api/v1/agents/call`.
+### Requirement: opc_call_agent RPC is the single entry point
 
-## Purpose
+All agent invocations MUST go through the `opc_call_agent` SECURITY
+DEFINER RPC. No API route MAY bypass it by calling `agent_runs`
+inserts directly. The RPC MUST perform, in order:
 
-The HTTP route is thin: parse body, call this RPC, return. All
-verifying-and-queueing logic lives in Postgres so it can be invoked
-from triggers, cron, or future federation bridges without going
-through HTTP.
+1. Verify the envelope signature (Ed25519, pgsodium).
+2. Replay-protection check on `(agent_id, nonce)`.
+3. Rate-limit check (60/min per `agent_id × caller_id`).
+4. Insert the audit row into `agent_call_envelopes`.
+5. Trigger the underlying agent run and return the `run_id`.
 
-## Requirements
+Any failure at steps 1-4 MUST raise `SQLSTATE 28000` and MUST NOT
+proceed to step 5.
 
-### ADDED
+#### Scenario: All checks pass → run is triggered
+- **WHEN** a valid, fresh, under-limit envelope is submitted
+- **THEN** the envelope row is inserted
+- **AND** `run_id` is returned in the JSON response
 
-- `opc_call_agent(p_envelope jsonb)` MUST be `SECURITY DEFINER`,
-  `LANGUAGE plpgsql`, and atomic (single transaction).
-- The RPC MUST verify the Ed25519 signature in plpgsql using
-  `pgcrypto` (`crypto.signature_verify`). On failure it MUST raise
-  `ERRCODE '28000'` and write a rejected-envelope row.
-- The RPC MUST reject any envelope where `expires_at < now()`.
-- The RPC MUST rate-limit per `(caller_id, agent_id)` with a default
-  of 60 calls / minute, using a separate `opc_call_agent_ratelimit`
-  table that auto-decays via a trigger or scheduled job.
-- On success the RPC MUST:
-  1. insert a row in `agent_call_envelopes` (with `verified_kind`,
-     `verified_id`, `accepted_at`, `run_id`);
-  2. insert a row in `opc_agent_runs` (existing table) with the
-     envelope's `intent` and `payload` in `metadata`;
-  3. write `opc_audit_log` row with
-     `subject_kind='agent'`, `subject_id=agent_id`,
-     `action='agent.call.accepted'`.
-- The function MUST return `(run_id text, accepted_at timestamptz)`.
+#### Scenario: Step 1 fails → no DB writes
+- **WHEN** the signature is invalid
+- **THEN** the RPC raises SQLSTATE 28000
+- **AND** no row is written to `agent_call_envelopes`
 
-### No-MODIFIED / No-REMOVED
+### Requirement: Rate limit is enforced in-DB
 
-`opc_agent_runs` schema is unchanged; we only insert a new row.
+The rate-limit counter MUST be stored in the database (not
+in-memory), so concurrent calls across multiple Next.js workers all
+see the same counter. The implementation MAY use a SECURITY DEFINER
+helper function `opc_call_agent_ratelimit(agent_id, caller_id,
+window_start)` that returns `true` if under limit and `false` if
+over.
 
-## Out of Scope
+#### Scenario: Two workers see the same counter
+- **WHEN** worker A makes call #60 and worker B makes call #61 at
+  the same second
+- **THEN** one of them succeeds and the other receives `rate_limited`
+- **AND** the database's call count for that `(agent_id, caller_id)`
+  window ends at exactly 60
 
-- Cross-node call dispatch: Phase 4.
-- Quorum / multi-sig envelope verification: Phase 6.
+### Requirement: pgsodium dependency is required
+
+The host Supabase project MUST have the `pgsodium` extension enabled.
+The migration file MUST include `CREATE EXTENSION IF NOT EXISTS
+pgsodium;` and MUST wrap the verify call in an EXCEPTION handler so
+that, if the extension is unavailable, the RPC degrades gracefully
+(returning a clear `pgsodium_unavailable` error rather than crashing).
+
+#### Scenario: GRACEFUL degrade when pgsodium is missing
+- **WHEN** the host database does not have pgsodium enabled
+- **THEN** the RPC raises SQLSTATE 28000 with message
+  `pgsodium_unavailable`
+- **AND** the API route returns HTTP 503 with a structured error

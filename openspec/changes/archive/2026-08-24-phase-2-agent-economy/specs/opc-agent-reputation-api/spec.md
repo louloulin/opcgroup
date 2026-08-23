@@ -1,44 +1,62 @@
-# opc-agent-reputation-api (Phase 2)
+## ADDED Requirements
 
-A read-only public reputation view that combines paid invoices,
-completed orders, feedback thumbs, did age, and dispute rate into a
-single 0-100 score. This is the metric surfaced on agent cards and
-detail pages.
+### Requirement: Reputation is computed by a SQL view
 
-## Purpose
+The `agent_reputation_v1` view MUST compute a `score` ∈ [0, 100] and
+badge list for every agent. The view MUST be readable by anyone
+(SECURITY INVOKER, no PII). The view MUST source its inputs only from
+RLS-protected tables: `opc_agent_invoices`, `opc_agent_payments`,
+`agent_outputs`, `agent_output_feedback`, and `agent_identities`.
 
-Buyers want to compare agents before paying. The reputation API
-provides a single number with auditable components — no black-box ML
-in v1, just a weighted sum of pre-computed facts.
+#### Scenario: Anonymous read returns score and badges
+- **WHEN** an anonymous caller requests
+  `GET /api/v1/agents/<slug>/reputation`
+- **THEN** the response is HTTP 200 with
+  `{ agent_id, score, badges, paid_invoice_count, net_thumbs,
+  on_time_rate }`
+- **AND** no PII (emails, names) is included
 
-## Requirements
+### Requirement: Score formula is reproducible
 
-### ADDED
+`score` MUST be computed as the weighted sum:
+```
+score = 40 × paid_invoices_on_time_rate
+      + 30 × completed_orders_normalized
+      + 15 × sigmoid(net_thumbs)
+      + 10 × did_age_normalized
+      +  5 × (1 − dispute_rate)
+```
+The formula MUST be documented in `docs/USER_GUIDE.md §5.2`. Any
+weight change MUST be a CHANGELOG entry.
 
-- The view MUST be implemented as a SQL view `agent_reputation_v1`
-  producing columns `(agent_id, score, components jsonb, badges text[],
-  computed_at)`. `components` includes each weighted component and
-  its raw value.
-- The HTTP endpoint `GET /api/v1/agents/[id]/reputation` MUST return
-  the view's contents. By default the endpoint is **public read** so
-  search engines can surface `/agents/[id]` reputation in results.
-- The HTTP response MUST be served with
-  `Cache-Control: public, s-maxage=300, stale-while-revalidate=900`.
-- The view MUST include a `version` column (`'v1'`); when v2 lands in
-  Phase 3, the endpoint MUST accept `?version=v2` to opt in.
-- Badges (string array) MUST include `trusted_100` (>= 100 paid
-  invoices), `no_disputes_90d` (zero disputes in last 90 days), and
-  `top_5_pct` (score >= 95).
+#### Scenario: Weights sum to 100
+- **WHEN** all five components are at maximum (1.0)
+- **THEN** `score = 100`
+- **WHEN** all five components are at minimum (0)
+- **THEN** `score = 0`
 
-### No-MODIFIED / No-REMOVED
+### Requirement: Badges are derived deterministically
 
-The reputation view reads from `opc_agent_invoices`, `marketplace_orders`,
-`agent_outputs`, `agent_identities` — none of these are modified by this
-spec.
+The view MUST assign the following badges based on hard thresholds:
+- `trusted_100` — `paid_invoice_count >= 100`
+- `no_disputes_90d` — zero disputes in the last 90 days
+- `top_5_pct` — `score` ≥ 95th percentile across all agents with ≥10
+  paid invoices
 
-## Out of Scope
+#### Scenario: New agent has no badges
+- **WHEN** an agent has 0 paid invoices
+- **THEN** `badges` is `[]` (or null) and `score` is at most the
+  non-paid components
 
-- Reputation disputes / appeals: Phase 6 (compliance).
-- Cross-node reputation aggregation: Phase 4 (federation).
-- Time-decayed score: v2 will use exponential decay; v1 uses simple
-  sum over all time.
+### Requirement: API response is cached at the edge
+
+`GET /api/v1/agents/<slug>/reputation` MUST set
+`Cache-Control: public, s-maxage=300, stale-while-revalidate=900`.
+The route handler MUST NOT do per-request recomputation — the view is
+the source of truth.
+
+#### Scenario: Two requests within 5 minutes hit the cache
+- **WHEN** two GETs are issued for the same agent within 300 seconds
+- **THEN** the second response is served from the CDN cache
+- **AND** the underlying view is read at most once every 5 minutes per
+  CDN edge

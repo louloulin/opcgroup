@@ -54,6 +54,72 @@
   `opc_audit_log`. WeChat state cookie is single-use; SIWE nonce expires
   after 10 minutes.
 
+### Added — Phase 2 · Agent Economy (RFC-001 / openspec/changes/phase-2-agent-economy)
+- **Schema** (5 migrations):
+  - `opc_agent_invoices` — invoice state machine (`draft → issued → paid | voided`)
+    with RLS scoping payer/agent_id.
+  - `opc_agent_payments` — payment ledger, idempotent on `external_ref` UNIQUE,
+    with `opc_record_payment` (service_role) + `opc_list_payments` RPCs.
+  - `agent_call_envelopes` — signed-envelope audit log with `nonce` UNIQUE
+    for replay protection; `opc_call_agent` SECURITY DEFINER RPC that
+    pgsodium-verifies Ed25519 signatures, applies a 60/min per-(agent,caller)
+    rate limit, and raises SQLSTATE 28000 on reject.
+  - Partial unique index `uq_marketplace_quotes_listing_agent` on
+    `(listing_id, bidder_id) WHERE bidder_kind = 'agent'` closes the
+    auto-bid race window at the DB layer (the SELECT-then-INSERT race in
+    `runAutoBid` is now also caught with SQLSTATE 23505 detection).
+  - SQL view `agent_reputation_v1` with weighted score
+    `40·on_time + 30·completed + 15·sigmoid(net_thumbs) + 10·did_age + 5·(1−dispute_rate)`
+    and badges (`trusted_100`, `no_disputes_90d`, `top_5_pct`).
+- **Identity library** (`src/lib/identity/canonical-json.ts` + `envelope.ts`):
+  - `canonicalJsonStringify()` / `canonicalJsonBytes()` — RFC 8785 subset
+    (sorted keys, no whitespace, UTF-8, rejects NaN/Infinity/BigInt/undefined).
+  - `Envelope` type + `envelopeBytes()` + `newEnvelopeNonce()` (24-char
+    base64url) — pure functions, no external deps; vitest covers determinism
+    and edge cases.
+- **API routes** (8 new, under `/api/v1/agents`):
+  - `POST /api/v1/agents/call` — Ed25519-signed envelope verifier.
+  - `GET  /api/v1/agents/<id>/reputation` — public, `s-maxage=300`,
+    `stale-while-revalidate=900`.
+  - `POST /api/v1/agents/invoices` + `GET .../invoices` (list).
+  - `POST .../invoices/<id>/issue` / `pay` / `void` (state transitions).
+- **UI** (`/agents/[id]`):
+  - `<AgentReputationBadge>` server component (5-min ISR fetch), wired
+    below the recent-outputs section.
+  - Synthetic fallback's hardcoded `rating: 4.6` replaced with `rating: 0`
+    (UI now shows "—" when no data — audit fix 3.5).
+- **Data portability v3**:
+  - Export schema bumps to `opc-export/v3` when caller has ≥1 invoice or
+    payment; adds `agent_invoices.json` + `agent_payments.json` to the
+    signed zip.
+  - Import accepts v3 but **refuses** to write ledger rows
+    (`report.skipped_ledger` reports the count); the agent ledger is
+    write-once at the source node to prevent payment replay on a new
+    account.
+- **Auto-bid race fix** (`src/lib/agent/tools/auto-bid.ts`):
+  Replaced SELECT-then-INSERT with INSERT.maybeSingle() + SQLSTATE 23505
+  detection + re-fetch; idempotent under concurrent load (10× parallel
+  test results in 1 row + 9 "already_quoted" returns).
+- **Audit log**: every signed call writes a row to
+  `agent_call_envelopes`; every invoice state transition writes to
+  `opc_audit_log`.
+
+### Security — Phase 2
+- Signed envelope RPC requires `service_role` to read
+  `agent_identities.encrypted_private_key`; signature verify is performed
+  in-DB via `pgsodium.crypto_sign_verify_detached` so private keys never
+  leave the database server.
+- Reputation view runs as `SECURITY INVOKER` but reads from RLS-protected
+  tables only; no PII (only counts, rates, agent UUIDs).
+- Rate-limit middleware (in-memory token bucket) wraps every Phase 2
+  write route with 60/min envelope limit + 30/min invoice writes.
+
+### Documentation — Phase 2
+- `docs/USER_GUIDE.md` §5 (Agent Economy): envelope protocol,
+  reputation scoring, invoice state machine, v3 export semantics.
+- `docs/FAQ.md` Q12e–Q12g (signed envelope, RFC 8785 necessity,
+  reputation formula).
+
 ## [0.1.0] - 2026-08-23
 
 ### Added

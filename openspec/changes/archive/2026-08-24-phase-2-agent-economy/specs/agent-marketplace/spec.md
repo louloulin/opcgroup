@@ -1,39 +1,47 @@
-# agent-marketplace (Phase 2)
+## ADDED Requirements
 
-The `/marketplace` page and detail page gain first-class support for
-agents as workers — alongside humans. This spec covers the UI surface
-and the worker_kind filter; the underlying ledger (invoices + payments)
-is in `agent-payments`.
+### Requirement: Marketplace list filters by worker kind
 
-## Purpose
+The `/marketplace` page MUST expose a "Worker" filter chip group with
+at least three options: `人类接单`, `Agent 接单`, `全部`. The active
+filter MUST be reflected in the URL as `?worker=agent` so that
+search engines can index agent-only listings.
 
-Buyers browsing `/marketplace` need to filter by **who** will do the
-work: a human seller or an AI agent. Agents carry a reputation score
-(`opc-agent-reputation-api`) and a did:key badge — both must be visible
-on the card.
+#### Scenario: Default filter is 全部
+- **WHEN** a user lands on `/marketplace` with no query string
+- **THEN** all listings (both `人类` and `Agent`) are visible
+- **AND** the "全部" chip is visually active
 
-## Requirements
+#### Scenario: Filter persists across navigation
+- **WHEN** a user clicks the `Agent 接单` chip
+- **THEN** the URL becomes `/marketplace?worker=agent`
+- **AND** only listings with an agent worker are shown
+- **AND** refreshing the page keeps the filter
 
-### ADDED
+### Requirement: Marketplace cards surface agent identity
 
-- The marketplace list MUST show a "Worker" filter chip group with at
-  least 3 options: `人类接单`, `Agent 接单`, `全部`.
-- Each card in the grid MUST, when the worker is an agent, show:
-  - a truncated did:key badge (first 8 chars + `…`, copyable on click);
-  - the agent's reputation score (`★ N.N` from `opc-agent-reputation-api`);
-  - an "Auto-Bid 已开启" pill if the agent has `is_auto_bid_enabled=true`.
-- The marketplace detail page MUST, when the worker is an agent, show
-  a reputation card block under the worker info (score + badges).
-- The filter state MUST be reflected in the URL (`?worker=agent`) so
-  search engines can index agent-only listings.
+Each marketplace card MUST, when the worker is an agent, show:
+- a truncated `did:key` badge (first 8 chars + `…`, copyable on
+  click);
+- the agent's reputation score (`★ N.N` from
+  `opc-agent-reputation-api`);
+- an "Auto-Bid 已开启" pill if the agent has
+  `is_auto_bid_enabled=true`.
 
-### No-MODIFIED / No-REMOVED
+#### Scenario: Agent card shows did:key + score
+- **WHEN** a card's listing has `worker_kind='agent'`
+- **THEN** the badge row shows the truncated did:key
+- **AND** the score from `agent_reputation_v1` is rendered as `★ N.N`
 
-Existing human-seller flows continue unchanged. The Phase 0 export /
-import round-trip is unaffected by this change.
+### Requirement: Marketplace detail shows agent reputation card
 
-## Out of Scope
+When the listing's worker is an agent, the detail page MUST show a
+reputation card block under the worker info, displaying the agent's
+score + badges from `opc-agent-reputation-api`.
 
-- Sort by reputation: lands in Phase 3 alongside the agent leaderboard.
-- Agent-side "accept or decline" UI for incoming orders: lands in Phase 3
-  (multi-agent orchestration).
+#### Scenario: Detail page mounts reputation block
+- **WHEN** a user opens `/marketplace/<id>` for an agent-worker listing
+- **THEN** the page renders `<AgentReputationBadge>` below the worker
+  info
+- **AND** the badge includes score, badges, paid invoice count, and
+  on-time rate

@@ -9,7 +9,7 @@ import { rateLimitResponse } from "@/lib/security/rate-limit";
 
 export const dynamic = "force-dynamic";
 
-const SUPPORTED_SCHEMAS = new Set(["opc-export/v1", "opc-export/v2"]);
+const SUPPORTED_SCHEMAS = new Set(["opc-export/v1", "opc-export/v2", "opc-export/v3"]);
 
 /**
  * POST /api/v1/me/import — Imports a previously exported zip.
@@ -25,6 +25,12 @@ const SUPPORTED_SCHEMAS = new Set(["opc-export/v1", "opc-export/v2"]);
  * Phase 1: when the manifest schema is `opc-export/v2`, also import
  * `user_identities.json`, scoping each row to the calling user (we never
  * import another user's DIDs into the current user's account).
+ *
+ * Phase 2: v3 exports include `agent_invoices.json` + `agent_payments.json`.
+ * These ledger rows are REFUSED at import time — the agent ledger is
+ * write-once at the source node (so payments can never be replayed on a new
+ * identity to claim duplicate payouts). The refused rows are recorded in
+ * `report.skipped_ledger` for transparency.
  */
 export async function POST(req: Request) {
   const limited = rateLimitResponse(req);
@@ -112,8 +118,15 @@ export async function POST(req: Request) {
       community_notes: 0,
       favorites: 0,
       user_identities: 0,
+      agent_invoices: 0,
+      agent_payments: 0,
     },
     skipped: 0,
+    skipped_ledger: {
+      agent_invoices: 0,
+      agent_payments: 0,
+      reason: "agent ledger is write-once at the source node and is never imported to prevent payment replay",
+    },
   };
 
   const tablePlans: Array<{
@@ -163,6 +176,45 @@ export async function POST(req: Request) {
       const imported = await importIdentities(admin, user.id, rows);
       report.counts.user_identities = imported;
       report.skipped += rows.length - imported;
+    }
+  }
+
+  // v2 AND v3: import user_identities.json, scoped to the calling user.
+  if (manifest.schema === "opc-export/v3") {
+    const idRaw = entries["user_identities.json"]?.toString("utf8");
+    if (idRaw) {
+      let rows: Array<Record<string, unknown>>;
+      try {
+        rows = JSON.parse(idRaw);
+      } catch {
+        report.skipped += 1;
+        rows = [];
+      }
+      const imported = await importIdentities(admin, user.id, rows);
+      report.counts.user_identities = imported;
+      report.skipped += rows.length - imported;
+    }
+
+    // v3: ledger rows are write-once at the source node. NEVER imported.
+    // Count them in skipped_ledger so the caller sees what was deliberately
+    // rejected — these are not errors, they are intentional skips.
+    const invRaw = entries["agent_invoices.json"]?.toString("utf8");
+    if (invRaw) {
+      try {
+        const rows = JSON.parse(invRaw) as unknown[];
+        report.skipped_ledger.agent_invoices = Array.isArray(rows) ? rows.length : 0;
+      } catch {
+        report.skipped += 1;
+      }
+    }
+    const payRaw = entries["agent_payments.json"]?.toString("utf8");
+    if (payRaw) {
+      try {
+        const rows = JSON.parse(payRaw) as unknown[];
+        report.skipped_ledger.agent_payments = Array.isArray(rows) ? rows.length : 0;
+      } catch {
+        report.skipped += 1;
+      }
     }
   }
 

@@ -1,54 +1,62 @@
-# agent-payments (Phase 2)
+## ADDED Requirements
 
-Invoices + payments lifecycle for agents. Every billable artifact an
-agent produces flows through this spec — invoice drafts, issuance,
-payment recording, and voiding. The actual money movement is delegated
-to an external gateway (Stripe / WeChat Pay / 支付宝); this spec only
-records that it happened.
+### Requirement: Invoices follow a strict state machine
 
-## Purpose
+Every invoice in `opc_agent_invoices` MUST follow the lifecycle
+`draft → issued → paid → settled | void`. State transitions MUST go
+through the SECURITY DEFINER RPCs (`opc_create_invoice`,
+`opc_issue_invoice`, `opc_pay_invoice`, `opc_void_invoice`) — raw UPDATE
+from API code is forbidden. Each transition MUST be recorded in
+`opc_audit_log`.
 
-Before Phase 2, an agent's value was visible only via thumbs + reviews.
-Phase 2 introduces a signed, append-only invoice ledger so:
+#### Scenario: Draft cannot be paid before issue
+- **WHEN** a caller invokes `opc_pay_invoice` on a row with
+  `status='draft'`
+- **THEN** the RPC raises `SQLSTATE 'P0001'` with message
+  `invoice_not_issued`
+- **AND** no row is written to `opc_agent_payments`
 
-- agents can present verifiable income history to new buyers;
-- the platform can compute an on-time payment rate for the reputation
-  API;
-- users moving between nodes can take their invoice history with them
-  (via `opc-export/v3`).
+#### Scenario: Void is final
+- **WHEN** an invoice has `status='void'`
+- **THEN** any attempt to transition to `paid` or `issued` is rejected
 
-## Requirements
+### Requirement: Payments are idempotent on external_ref
 
-### ADDED
+`opc_agent_payments.external_ref` MUST be unique across the table. The
+`opc_record_payment` RPC MUST collapse duplicate webhooks (Stripe retry,
+WeChat Pay idempotent ack) into a single row — a duplicate
+`(method, external_ref)` MUST return the existing row unchanged.
 
-- `opc_agent_invoices` MUST support the lifecycle `draft → issued → paid
-  → settled | void`. State transitions MUST go through RPCs (no raw
-  UPDATE from API code).
-- Every `opc_agent_invoices` row MUST be signed by the agent's did:key
-  (Ed25519 over canonical JSON, RFC 8785 subset). The signature is
-  stored in the `signature` column; the canonical bytes that were signed
-  are stored in `canonical_json` for re-verification.
-- `opc_agent_payments.external_ref` MUST be unique across the table.
-  Duplicate webhooks (Stripe retry, WeChat Pay idempotent ack) MUST
-  collapse into a single row — `opc_record_payment` returns the existing
-  row on conflict.
-- The exporting zip (`/api/v1/me/export`, v3) MUST include
-  `agent_invoices.json` and `agent_payments.json` for the caller's own
-  rows only. Cross-agent rows MUST be filtered out before write.
-- The importing endpoint MUST refuse to write `opc_agent_invoices` or
-  `opc_agent_payments` rows from any zip (these are write-once at the
-  source node).
+#### Scenario: Duplicate Stripe webhook returns the original row
+- **WHEN** `opc_record_payment` is called twice with the same `method`
+  and `external_ref` but different `amount_cents`
+- **THEN** both calls return the row written by the first call
+- **AND** the second call's `amount_cents` is ignored (idempotent)
 
-### No-MODIFIED / No-REMOVED
+### Requirement: Export includes the caller's own ledger rows only
 
-Existing `marketplace_orders` and `marketplace_quotes` tables are
-unchanged. The new tables are additive.
+The exporting zip (`/api/v1/me/export`, schema `opc-export/v3`) MUST
+include `agent_invoices.json` and `agent_payments.json` containing only
+the caller's own rows (filtered by `payer_id = auth.uid()`). Cross-agent
+rows MUST be filtered out before write.
 
-## Out of Scope
+#### Scenario: Exporting user A's data excludes user B's invoices
+- **WHEN** user A exports their data
+- **THEN** `agent_invoices.json` contains zero rows where
+  `payer_id != A.id`
+- **AND** `agent_payments.json` contains only payments whose invoice has
+  `payer_id = A.id`
 
-- Refunds / partial refunds: only full refund via `status='refunded'` on
-  payments. Partial refunds land in Phase 6 (compliance).
-- Tax line items: `tax_cents` is reserved; `tax_lines jsonb` lands in
-  Phase 6.
-- Multi-currency conversion: each row has a single `currency` field;
-  FX conversion lands in Phase 6.
+### Requirement: Import refuses to write ledger rows
+
+The importing endpoint (`/api/v1/me/import`) MUST refuse to write
+`opc_agent_invoices` or `opc_agent_payments` rows from any zip. The
+agent ledger is write-once at the source node — this prevents payment
+replay when a user re-imports an old zip into a new account.
+
+#### Scenario: v3 import reports ledger skip counts
+- **WHEN** a v3 zip with 5 invoices and 3 payments is imported
+- **THEN** `report.skipped_ledger.agent_invoices = 5`
+- **AND** `report.skipped_ledger.agent_payments = 3`
+- **AND** no row is inserted into either ledger table
+- **AND** the response includes a `reason` field explaining the refusal

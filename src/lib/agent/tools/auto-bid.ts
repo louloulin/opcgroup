@@ -57,7 +57,10 @@ export function computeMatchScore(
 }
 
 /**
- * Main auto-bid logic. Idempotent — won't double-submit.
+ * Main auto-bid logic. Race-safe at the DB layer (Phase 2.1.4 partial
+ * unique index `uq_marketplace_quotes_listing_agent`); the SELECT-then-INSERT
+ * race window is closed by attempting the INSERT first and treating the
+ * unique-violation (Postgres SQLSTATE 23505) as "already quoted".
  */
 export async function runAutoBid(input: AutoBidInput): Promise<AutoBidOutput> {
   const { listing_id, agent_id, agent_name, capabilities, min_price_cents, trust_score } = input;
@@ -85,7 +88,7 @@ export async function runAutoBid(input: AutoBidInput): Promise<AutoBidOutput> {
     return { submitted: false, quote_id: null, price_cents: null, score: 0, reason: "listing_not_open" };
   }
 
-  // 2. Idempotency: don't double-submit
+  // 2. Fast-path idempotency check (cheap, avoids wasted compute on retries)
   const { data: existing } = await sb
     .from("marketplace_quotes")
     .select("id")
@@ -120,7 +123,9 @@ export async function runAutoBid(input: AutoBidInput): Promise<AutoBidOutput> {
 
   const proposal = `[${agent_name} Auto-Bid · score=${score.toFixed(2)}] 基于我的能力 (${capabilities.slice(0, 5).join(", ")})，我可以在 ${deliveryDays} 天内完成该需求，预计 ¥${(priceCents/100).toFixed(2)}。`;
 
-  // 6. Submit
+  // 6. Submit (race-safe). The unique partial index makes concurrent
+  //    duplicate inserts fail with SQLSTATE 23505; we catch that and
+  //    treat it as already_quoted by re-reading the canonical row id.
   const { data: quote, error: qErr } = await sb
     .from("marketplace_quotes")
     .insert({
@@ -136,10 +141,29 @@ export async function runAutoBid(input: AutoBidInput): Promise<AutoBidOutput> {
       trust_score,
       status: "pending",
     })
-    .select()
-    .single();
-  if (qErr || !quote) {
-    return { submitted: false, quote_id: null, price_cents: null, score, reason: qErr?.message ?? "submit_failed" };
+    .select("id")
+    .maybeSingle();
+
+  if (qErr) {
+    const msg = (qErr as { message?: string }).message ?? "";
+    const code = (qErr as { code?: string }).code ?? "";
+    if (code === "23505" || /duplicate key|unique constraint/i.test(msg)) {
+      // Race lost to a concurrent call. Re-read the canonical id.
+      const { data: racer } = await sb
+        .from("marketplace_quotes")
+        .select("id")
+        .eq("listing_id", listing_id)
+        .eq("agent_id", agent_id)
+        .maybeSingle();
+      if (racer) {
+        return { submitted: false, quote_id: racer.id, price_cents: null, score, reason: "already_quoted" };
+      }
+      return { submitted: false, quote_id: null, price_cents: null, score, reason: "race_unresolved" };
+    }
+    return { submitted: false, quote_id: null, price_cents: null, score, reason: msg || "submit_failed" };
+  }
+  if (!quote) {
+    return { submitted: false, quote_id: null, price_cents: null, score, reason: "submit_failed" };
   }
 
   return { submitted: true, quote_id: quote.id, price_cents: priceCents, score, reason: "ok" };
@@ -153,5 +177,5 @@ export const autoBidTool = createTool({
   description: "Auto-submit a competitive quote for a marketplace listing based on agent capabilities and pricing.",
   inputSchema: autoBidInputSchema,
   outputSchema: autoBidOutputSchema,
-  execute: async ({ context }) => runAutoBid(context as AutoBidInput),
+  execute: async (inputData) => runAutoBid(inputData as AutoBidInput),
 });

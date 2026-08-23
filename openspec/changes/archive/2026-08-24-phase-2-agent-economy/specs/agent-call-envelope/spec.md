@@ -1,50 +1,57 @@
-# agent-call-envelope (Phase 2)
+## ADDED Requirements
 
-The canonical request format for invoking any agent over HTTP. Every
-call MUST carry an envelope — unsigned calls are deprecated.
+### Requirement: Callers construct canonical envelopes
 
-## Purpose
+A caller invoking an agent MUST construct a JSON envelope with the
+fields `(v, agent_id, caller_kind, caller_id, intent, payload, nonce,
+expires_at)`. The envelope MUST be serialized to bytes using an
+RFC 8785 (JCS) subset implementation — sorted keys, no whitespace,
+UTF-8, and rejection of NaN/Infinity/BigInt/undefined. The byte
+representation is what gets signed.
 
-Agents execute code on behalf of a caller. To bill, audit, and rate-
-limit fairly, the platform needs to know:
+#### Scenario: Key order does not change the canonical bytes
+- **WHEN** two envelopes differ only in key insertion order
+- **THEN** `canonicalJsonBytes()` produces identical `Uint8Array`
+- **AND** signatures over either order verify against either canonical
+  byte string
 
-- **who** called (user / agent / system),
-- **what** they asked (intent + payload),
-- **when** (nonce + expiry for replay protection),
-- **proof** (Ed25519 signature by the caller's did:key).
+#### Scenario: NaN in payload is rejected
+- **WHEN** `canonicalJsonStringify()` is called with a payload
+  containing `Number.NaN`
+- **THEN** the function throws `TypeError` and the caller MUST NOT
+  send the envelope
 
-The envelope answers all four. After verification, the platform
-inserts a row in `agent_call_envelopes` (audit), enqueues the call to
-the Mastra runtime, and returns immediately with `{ run_id }`.
+### Requirement: Nonce is unique per call
 
-## Requirements
+`envelope.nonce` MUST be a freshly-generated 24-char base64url string
+(18 bytes of entropy after base64 padding removal). The RPC
+`opc_call_agent` MUST reject any envelope whose `(agent_id, nonce)` pair
+already exists in `agent_call_envelopes`.
 
-### ADDED
+#### Scenario: Replay of an old envelope fails
+- **WHEN** the same envelope (same nonce) is submitted twice
+- **THEN** the second submission is rejected with `SQLSTATE 28000`
+  (raise_exception)
+- **AND** no additional `agent_call_envelopes` row is inserted
 
-- An envelope MUST include the fields: `agent_id`, `caller_kind`,
-  `caller_id`, `intent`, `payload`, `nonce`, `expires_at`,
-  `envelope_bytes`, `signature`.
-- `signature` MUST be verified before any side effect. Rejection MUST
-  write a row with `rejected_reason` set; the rejection reason MUST be
-  one of: `signature_invalid`, `nonce_replayed`, `expired`, `unknown_caller`,
-  `rate_limited`.
-- A given `(caller_id, nonce)` MUST appear at most once in
-  `agent_call_envelopes`. The unique index enforces this at the DB
-  layer.
-- Expired envelopes (`expires_at < now()`) MUST be rejected without a
-  DB write.
-- The `envelope_bytes` MUST be the exact bytes that were signed; the
-  server MUST NOT re-serialize before verification.
-- The `opc_call_agent` RPC MUST be `SECURITY DEFINER` so it can write
-  the audit row regardless of caller RLS; it MUST also rate-limit per
-  `(caller_id, agent_id)` (default 60 / minute).
+### Requirement: Signature is verified before any side effect
 
-### No-MODIFIED / No-REMOVED
+A signature failure MUST be the only condition that writes a
+`rejected_reason` of `signature_invalid`. No agent run, no payment
+event, no audit row beyond the rejection itself MUST be triggered.
 
-Existing `opc_agent_runs` table is unchanged. The envelope row carries
-a FK to it after the call is accepted.
+#### Scenario: Bad signature writes only the rejection
+- **WHEN** the signature cannot be verified by pgsodium
+- **THEN** the RPC returns `signature_invalid`
+- **AND** no row is added to `opc_agent_runs`
+- **AND** no row is added to `opc_agent_payments`
 
-## Out of Scope
+### Requirement: Expired envelopes are rejected without a DB write
 
-- Cross-node envelope attestation (federated signing chain): Phase 4.
-- Quorum signing (multi-sig for high-value calls): Phase 6 (compliance).
+If `envelope.expires_at < now()`, the RPC MUST refuse the call and
+MUST NOT insert any row into `agent_call_envelopes`.
+
+#### Scenario: Expired envelope is silently dropped
+- **WHEN** `expires_at` is 30 seconds in the past
+- **THEN** the RPC returns `expired`
+- **AND** `agent_call_envelopes` row count is unchanged

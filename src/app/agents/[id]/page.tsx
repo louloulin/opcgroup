@@ -6,6 +6,7 @@ import Link from "next/link";
 import { logError } from "@/lib/observability/log";
 import { getAdminClient } from "@/lib/supabase/admin";
 import { AgentFeedbackList } from "./feedback-list.client";
+import { AgentReputationBadge } from "@/components/agent-reputation-badge";
 
 type Agent = {
   id: string;
@@ -149,6 +150,10 @@ export default async function AgentDetailPage({ params }: { params: Promise<{ id
             <div className="text-xs text-muted-foreground mb-2">最近产出 · 你的反馈会改进 prompt</div>
             <AgentFeedbackList outputs={outputs} />
           </div>
+        </CardContent>
+        <CardContent className="border-t pt-4">
+          {/* Phase 2.1 — reputation v1 badge (server-fetched, 5 min cache) */}
+          <AgentReputationBadge slug={id} />
         </CardContent>
       </Card>
     </div>
