@@ -7,6 +7,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { apiFetchJson } from "@/lib/api";
 import { listMarketplaceListingsSafe as _fallback } from "@/lib/supabase/data-service";
+import { getAdminClient } from "@/lib/supabase/admin";
 
 export const metadata: Metadata = {
   title: "OPC Dashboard · 商家后台",
@@ -18,6 +19,7 @@ type Stats = {
   activeOrders: number;
   escrowHeld: number;
   avgRating: number;
+  ratingCount: number;
   totalRevenue: number;
   followers: number;
 };
@@ -26,12 +28,31 @@ async function fetchStats(): Promise<Stats> {
   // 直连 Supabase（生产 /api/v1/marketplace/* 当前 404）：Web 与 App 共享同一份数据
   // 用户的 open listings 走 user_id 过滤（这里先不实现，等 auth 接入后）
   const listings = await _fallback({ status: "open", limit: 100 });
-  // 订单仍走零统计占位（marketplace_orders 表 schema 还不稳定，等 trust-score-engine change 一并处理）
+
+  // avgRating: real aggregate from marketplace_reviews — never hardcoded
+  // (audit 3.5). Falls back to 0 (UI shows "—") when table is empty or
+  // admin client unavailable.
+  const admin = getAdminClient();
+  let avgRating = 0;
+  let ratingCount = 0;
+  if (admin) {
+    const { data } = await admin
+      .from("marketplace_reviews" as never)
+      .select("rating" as never)
+      .limit(1000 as never);
+    if (Array.isArray(data) && data.length > 0) {
+      const ratings = (data as Array<{ rating: number }>).map((r) => r.rating);
+      ratingCount = ratings.length;
+      avgRating = ratings.reduce((s, r) => s + r, 0) / ratings.length;
+    }
+  }
+
   return {
     openListings: listings.length,
     activeOrders: 0,
     escrowHeld: 0,
-    avgRating: 4.6,
+    avgRating,
+    ratingCount,
     totalRevenue: 0,
     followers: 0,
   };
@@ -59,7 +80,7 @@ export default async function DashboardPage() {
         <StatCard icon={<TrendingUp className="h-4 w-4" />} label="在售发布" value={stats.openListings.toString()} />
         <StatCard icon={<ShoppingBag className="h-4 w-4" />} label="进行中订单" value={stats.activeOrders.toString()} />
         <StatCard icon={<Wallet className="h-4 w-4" />} label="托管中资金" value={yuan(stats.escrowHeld)} highlight />
-        <StatCard icon={<Star className="h-4 w-4" />} label="平均评分" value={stats.avgRating > 0 ? `${stats.avgRating.toFixed(1)} ⭐` : "—"} />
+        <StatCard icon={<Star className="h-4 w-4" />} label={stats.ratingCount > 0 ? `平均评分 · ${stats.ratingCount} 条` : "平均评分"} value={stats.avgRating > 0 ? `${stats.avgRating.toFixed(1)} ⭐` : "—"} />
         <StatCard icon={<TrendingUp className="h-4 w-4" />} label="累计收入" value={yuan(stats.totalRevenue)} />
         <StatCard icon={<Users className="h-4 w-4" />} label="关注者" value={stats.followers.toString()} />
       </div>

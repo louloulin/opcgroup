@@ -49,8 +49,10 @@ async function fetchCount(url: string): Promise<number | null> {
 }
 
 async function fetchHomeStats(): Promise<HomeStats> {
-  const port = process.env.PORT ?? "3010";
-  const base = `http://127.0.0.1:${port}`;
+  // Same-origin by default; override via NEXT_PUBLIC_HOME_STATS_BASE_URL for
+  // local dev against a separate API server (audit 3.4 — never hardcode
+  // localhost in product code).
+  const base = process.env.NEXT_PUBLIC_HOME_STATS_BASE_URL ?? "";
   const [c, p, n] = await Promise.all([
     fetchCount(`${base}/api/communities?count=1`),
     fetchCount(`${base}/api/products?count=1`),

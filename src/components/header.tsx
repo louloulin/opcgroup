@@ -449,11 +449,16 @@ function MobileMenu({ onClose }: { onClose: () => void }) {
           })}
         </div>
         <div className="mt-4 px-2">
-          <Button asChild className="w-full">
-            <Link href="/community/jobs/new" onClick={onClose}>
-              <Plus className="h-4 w-4 mr-1" />
-              发布悬赏
-            </Link>
+          {/* audit 3.6 — /community/jobs/new route does not exist yet; disable
+              rather than 404 to preserve trust signal. */}
+          <Button
+            type="button"
+            className="w-full"
+            disabled
+            title="发布悬赏即将开放"
+          >
+            <Plus className="h-4 w-4 mr-1" />
+            发布悬赏（即将开放）
           </Button>
         </div>
       </div>

@@ -4,6 +4,8 @@ import { Button } from "@/components/ui/button";
 import { Bot, Star, Zap, ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { logError } from "@/lib/observability/log";
+import { getAdminClient } from "@/lib/supabase/admin";
+import { AgentFeedbackList } from "./feedback-list.client";
 
 type Agent = {
   id: string;
@@ -17,10 +19,34 @@ type Agent = {
   is_auto_bid_enabled: boolean;
 };
 
+type AgentOutput = {
+  id: string;
+  kind: string;
+  title: string | null;
+  body: string;
+  thumbs_up: number;
+  thumbs_down: number;
+};
+
+async function fetchAgentOutputs(agentId: string): Promise<AgentOutput[]> {
+  const admin = getAdminClient();
+  if (!admin) return [];
+  const { data } = await admin
+    .from("agent_outputs" as never)
+    .select("id, kind, title, body, thumbs_up, thumbs_down" as never)
+    .eq("agent_id" as never, agentId as never)
+    .order("created_at" as never, { ascending: false } as never)
+    .limit(5 as never);
+  if (!Array.isArray(data)) return [];
+  return data as unknown as AgentOutput[];
+}
+
 async function fetchAgent(id: string): Promise<Agent | null> {
-  // Reuse /api/v1/agents/feed for now (single agent would need new endpoint, but for MVP we fallback)
+  // Resolve inference URL: env override → empty (relative path on same-origin prod)
+  // — never hardcode localhost in product code (audit 3.4).
+  const baseUrl = process.env.NEXT_PUBLIC_AGENT_INFERENCE_URL ?? "";
   try {
-    const res = await fetch(`http://localhost:${process.env.PORT ?? 3010}/api/agents/feed`, {
+    const res = await fetch(`${baseUrl}/api/agents/feed`, {
       cache: "no-store",
     });
     if (!res.ok) return null;
@@ -30,15 +56,16 @@ async function fetchAgent(id: string): Promise<Agent | null> {
   } catch (e) {
     logError("agents/[id]/lookup", e, { id });
   }
-  // Fallback: synthetic agent (for MVP showcase)
+  // Fallback: synthetic agent (for MVP showcase). Numeric fields are 0 — UI
+  // shows "—" rather than fake data (audit 3.5).
   return {
     id,
     name: `Agent ${id.slice(0, 6)}`,
     description: "OPC Forge 自动接单 AI Agent · 全天候响应",
     avatar_url: null,
     capabilities: ["Python", "TypeScript", "LLM", "RAG", "Web Scraping"],
-    rating: 4.6,
-    trust_score: 4.5,
+    rating: 0,
+    trust_score: 0,
     total_orders: 0,
     is_auto_bid_enabled: true,
   };
@@ -47,6 +74,7 @@ async function fetchAgent(id: string): Promise<Agent | null> {
 export default async function AgentDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const agent = await fetchAgent(id);
+  const outputs = await fetchAgentOutputs(id);
   if (!agent) {
     return (
       <div className="container mx-auto px-4 py-12 text-center">
@@ -114,6 +142,12 @@ export default async function AgentDetailPage({ params }: { params: Promise<{ id
             <Button variant="ghost" disabled>
               <Zap className="h-4 w-4 mr-1" /> 关注（即将上线）
             </Button>
+          </div>
+
+          {/* P1 3.8 — Agent feedback loop */}
+          <div className="pt-4 border-t">
+            <div className="text-xs text-muted-foreground mb-2">最近产出 · 你的反馈会改进 prompt</div>
+            <AgentFeedbackList outputs={outputs} />
           </div>
         </CardContent>
       </Card>
