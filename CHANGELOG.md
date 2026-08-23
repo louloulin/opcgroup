@@ -9,6 +9,22 @@
 - Comprehensive documentation overhaul: top-tier README, QUICKSTART,
   DEVELOPMENT, DEPLOYMENT, API, TROUBLESHOOTING, FAQ, GLOSSARY.
 - CONTRIBUTING / ARCHITECTURE updates.
+- Decentralization roadmap (RFC-001, ADRs 001-002, strategy doc).
+- **Phase 0 · data portability + content addressing** (RFC-001):
+  - `content_cid` + `ipfs_uri` + `node_id` columns on 13 content tables
+    (news / products / communities / radar_issues / radar_items / venues /
+    tools / marketplace_listings / marketplace_reviews / community_notes /
+    community_faqs / community_topics / extracted_items) with indexes and
+    `opc-main` backfill.
+  - `opc_compute_content_cid()` SQL function + 13 BEFORE INSERT/UPDATE
+    triggers that compute a CIDv1 raw SHA-256 hash from normalized text.
+  - `GET /api/v1/me/export` and `POST /api/v1/me/import` endpoints with
+    HMAC-SHA256-signed STORE-method zip + manifest.json + signature.txt.
+  - Minimal pure-Node zip encoder/decoder in `src/lib/portability/zip.ts`
+    (no external `archiver` / `yauzl` dependency).
+  - `DataPortabilityPanel` in `/profile` for export / import UI.
+  - `getFingerprint()` accepts optional `userId` for cross-device stable
+    identity, salted with `OPC_FINGERPRINT_SALT`.
 
 ## [0.1.0] - 2026-08-23
 
