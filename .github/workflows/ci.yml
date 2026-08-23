@@ -74,7 +74,7 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: placeholder
           SUPABASE_JWT_SECRET: placeholder
       - name: Upload .next
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: next-build-${{ github.sha }}
           path: .next
