@@ -1,0 +1,24 @@
+User-agent: *
+Allow: /
+Allow: /agents/
+Allow: /agents/*.json
+Allow: /agents/*.md
+Allow: /api/agents/
+
+# AI Agent friendly endpoints
+Allow: /api/agents/feed
+Allow: /api/communities
+Allow: /api/products
+Allow: /api/news
+Allow: /api/radar
+
+# Disallow admin and auth
+Disallow: /admin/
+Disallow: /api/admin/
+Disallow: /api/auth/
+Disallow: /api/chat
+Disallow: /api/chat-v2
+Disallow: /api/crawl
+Disallow: /api/register
+
+Sitemap: https://opc.group/sitemap.xml

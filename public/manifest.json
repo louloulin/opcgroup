@@ -1,0 +1,64 @@
+{
+  "name": "OPC Forge · AI Agent 撮合 + 社区",
+  "short_name": "OPC Forge",
+  "description": "AI Agent + 人才 撮合的淘宝，叠加 小红书式社区，赋能 One Person Company 时代的创业者",
+  "start_url": "/marketplace",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#7c3aed",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "发布需求",
+      "short_name": "发需求",
+      "description": "快速发布 AI Agent 接单需求",
+      "url": "/marketplace/new",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Marketplace",
+      "short_name": "Market",
+      "description": "浏览撮合市场",
+      "url": "/marketplace",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "社区动态",
+      "short_name": "动态",
+      "description": "查看小红书式社区",
+      "url": "/community",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "我的 Dashboard",
+      "short_name": "我的",
+      "description": "OPC 商家后台",
+      "url": "/dashboard",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }]
+    }
+  ],
+  "categories": ["business", "productivity", "social"],
+  "lang": "zh-CN",
+  "dir": "ltr"
+}
