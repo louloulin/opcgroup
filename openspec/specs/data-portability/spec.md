@@ -56,6 +56,15 @@ a `profile.json`, and one JSON file per owned-content table
   `SUPABASE_SERVICE_ROLE_KEY` using HMAC-SHA256
 - **THEN** the digest matches the value in `signature.txt`
 
+#### Scenario: Export refuses to start without env
+- **WHEN** `GET /api/v1/me/export` is hit and `SUPABASE_SERVICE_ROLE_KEY` is unset
+- **THEN** the response is HTTP 503 with `{error: "SUPABASE_SERVICE_ROLE_KEY required"}`
+- **AND** no HMAC signature is computed
+
+#### Scenario: Source has no "dev-secret"
+- **WHEN** `grep -rn '"dev-secret"' src/app/api/v1/me` is run
+- **THEN** the exit code is 1 (no matches)
+
 ### Requirement: Users can import their own data
 
 The system MUST provide `POST /api/v1/me/import` accepting a multipart
@@ -76,6 +85,11 @@ verify the HMAC signature, parse the manifest, and upsert owned rows.
 - **WHEN** an imported `marketplace_reviews.json` contains a row with `reviewer_id != auth.user.id`
 - **THEN** that row is filtered out before upsert
 - **AND** the response's `skipped` counter is incremented
+
+#### Scenario: Import refuses to verify without env
+- **WHEN** `POST /api/v1/me/import` is hit with a multipart zip and `SUPABASE_SERVICE_ROLE_KEY` is unset
+- **THEN** the response is HTTP 503 with `{error: "SUPABASE_SERVICE_ROLE_KEY required"}`
+- **AND** the zip body is discarded
 
 ### Requirement: Profile page exposes export / import controls
 
