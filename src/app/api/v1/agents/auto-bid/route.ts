@@ -3,6 +3,7 @@ import { runAutoBid } from "@/lib/agent/tools/auto-bid";
 import { requireUser } from "@/lib/auth/guard";
 import { recordAudit } from "@/lib/audit/record";
 import { logError } from "@/lib/observability/log";
+import { rateLimitResponse } from "@/lib/security/rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -19,6 +20,8 @@ export const dynamic = "force-dynamic";
  *   - trust_score (0-5, default 3.0)
  */
 export async function POST(req: Request) {
+  const limited = rateLimitResponse(req);
+  if (limited) return limited as NextResponse;
   const guard = await requireUser(req);
   if (guard instanceof NextResponse) return guard;
 

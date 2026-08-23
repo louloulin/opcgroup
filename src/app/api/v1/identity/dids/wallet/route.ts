@@ -15,6 +15,7 @@ import { verifySiweSignature } from "@/lib/identity/siwe";
 import { getAdminClient } from "@/lib/supabase/admin";
 import { recordAudit } from "@/lib/audit/record";
 import { logError } from "@/lib/observability/log";
+import { rateLimitResponse } from "@/lib/security/rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -26,6 +27,8 @@ type BindBody = {
 };
 
 export async function POST(req: Request): Promise<NextResponse> {
+  const limited = rateLimitResponse(req);
+  if (limited) return limited as NextResponse;
   const guard = await requireUser(req);
   if (guard instanceof NextResponse) return guard;
 

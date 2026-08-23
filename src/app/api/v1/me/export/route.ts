@@ -5,6 +5,7 @@ import { getAdminClient } from "@/lib/supabase/admin";
 import { buildZip } from "@/lib/portability/zip";
 import { requireSecret, MissingRequiredEnvError } from "@/lib/env";
 import { logError } from "@/lib/observability/log";
+import { rateLimitResponse } from "@/lib/security/rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -36,6 +37,8 @@ const EXPORT_MANIFEST_TYPE = "opc-user-export";
  * v1 importers continue to work — they ignore the new file.
  */
 export async function GET(req: Request) {
+  const limited = rateLimitResponse(req);
+  if (limited) return limited as Response;
   try {
     requireSecret("SUPABASE_SERVICE_ROLE_KEY");
   } catch (e) {

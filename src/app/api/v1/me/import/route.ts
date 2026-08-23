@@ -5,6 +5,7 @@ import { getAdminClient } from "@/lib/supabase/admin";
 import { parseZip } from "@/lib/portability/zip";
 import { requireSecret, MissingRequiredEnvError } from "@/lib/env";
 import { logError } from "@/lib/observability/log";
+import { rateLimitResponse } from "@/lib/security/rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -26,6 +27,8 @@ const SUPPORTED_SCHEMAS = new Set(["opc-export/v1", "opc-export/v2"]);
  * import another user's DIDs into the current user's account).
  */
 export async function POST(req: Request) {
+  const limited = rateLimitResponse(req);
+  if (limited) return limited as Response;
   try {
     requireSecret("SUPABASE_SERVICE_ROLE_KEY");
   } catch (e) {
