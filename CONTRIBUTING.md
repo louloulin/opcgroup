@@ -53,8 +53,19 @@
 
 | 文档 | 位置 | 内容 |
 |---|---|---|
-| AGENTS.md | `opc-group/AGENTS.md` | 521 行 publish 流程 + troubleshooting |
-| ARCHITECTURE.md | `opc-group/docs/ARCHITECTURE.md` | ASCII 架构图（opcgroup 顶层） |
+| **README** | [README.md](../README.md) | 项目门面：特性、架构、quick start |
+| **AGENTS.md** | [AGENTS.md](../AGENTS.md) | 521 行 publish 流程 + troubleshooting |
+| **QUICKSTART** | [docs/QUICKSTART.md](../docs/QUICKSTART.md) | 5 分钟跑起来 |
+| **DEVELOPMENT** | [docs/DEVELOPMENT.md](../docs/DEVELOPMENT.md) | 日常开发、脚本、约定、性能基线 |
+| **DEPLOYMENT** | [docs/DEPLOYMENT.md](../docs/DEPLOYMENT.md) | Vercel / Supabase / Capacitor 部署 |
+| **API** | [docs/API.md](../docs/API.md) | REST API 完整参考 |
+| **TROUBLESHOOTING** | [docs/TROUBLESHOOTING.md](../docs/TROUBLESHOOTING.md) | 常见问题决策树 |
+| **FAQ** | [docs/FAQ.md](../docs/FAQ.md) | 用户与贡献者 FAQ |
+| **GLOSSARY** | [docs/GLOSSARY.md](../docs/GLOSSARY.md) | 术语表 |
+| **ARCHITECTURE** | [docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md) | 完整 ASCII 架构图 |
+| **SUPABASE** | [SUPABASE.md](../SUPABASE.md) | 数据库说明 |
+| **MASTRA 设计** | [MASTRA_TOPLEVEL_DESIGN.md](../MASTRA_TOPLEVEL_DESIGN.md) | AI 层设计 |
+| **ADMIN 分析** | [ADMIN_ANALYSIS_2026-06-24.md](../ADMIN_ANALYSIS_2026-06-24.md) | 管理后台分析 |
 | OpenSpec | `openspec/changes/<name>/proposal.md` | 需求背景 + 范围 + 非目标 |
 | OpenSpec | `openspec/changes/<name>/design.md` | 架构决策 + 方案选型 |
 | OpenSpec | `openspec/changes/<name>/tasks.md` | 任务清单（勾选 = 完成） |
@@ -81,3 +92,42 @@ publish 失败?
 └── git 推送被拒 → 仓库是 gitcode 不是 github
 ```
 
+## 7. 提交规范
+
+```
+<type>(<scope>): <subject>
+
+<body — 为什么而不是什么>
+
+<footer — 关联 issue / breaking change>
+```
+
+- **type**: `feat` · `fix` · `docs` · `style` · `refactor` · `perf` · `test` · `build` · `ci` · `chore` · `revert`
+- **scope**: 模块名（`auth` / `plaza` / `agent` / `db` / `mobile` / `docs` 等）
+- **subject**: 50 字符以内，祈使句，首字母小写，结尾无句号
+- **body**: 72 字符换行；解释 *为什么* 这么做、权衡了什么
+
+示例：
+
+```
+feat(plaza): add city filter and sort to product list
+
+Why: founders asked to discover products in their own city first, not
+by global hot ranking. Sort defaults to "hot" but exposes "new" and
+"top" as alt choices so first-time visitors still see signal.
+
+Refs: #142
+```
+
+## 8. PR 检查清单
+
+- [ ] 分支名遵循 `feature/YYYYMMDD/<slug>`
+- [ ] commit message 遵循 Conventional Commits
+- [ ] `pnpm tsc --noEmit` 通过
+- [ ] `pnpm build` 通过
+- [ ] `node --test tests/` 通过（如果改了逻辑）
+- [ ] 没有 untracked 调试文件 / `.env.local` / 截图
+- [ ] 改动 ≤ 500 行（多了拆 commit）
+- [ ] 重大变更附 OpenSpec 链接
+- [ ] 如影响 API，更新 [docs/API.md](../docs/API.md)
+- [ ] 如改 UI，附 1-2 张截图
