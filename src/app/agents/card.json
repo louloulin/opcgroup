@@ -1,0 +1,86 @@
+{
+  "name": "OPC Group",
+  "description": "Chinese-language community index for One-Person Companies (一人公司). Discovers communities, indie products, news, events, dev tools, and venues for the OPC ecosystem.",
+  "url": "https://opc.group",
+  "version": "0.1.0",
+  "provider": {
+    "organization": "OPC Group",
+    "url": "https://opc.group"
+  },
+  "documentationUrl": "https://opc.group/agents/skill.md",
+  "capabilities": {
+    "streaming": false,
+    "pushNotifications": false,
+    "stateTransitionHistory": false,
+    "extensions": [
+      {
+        "uri": "https://opc.group/agents/skill.md",
+        "description": "Full skill manifest"
+      }
+    ]
+  },
+  "defaultInputModes": ["application/json", "text/plain"],
+  "defaultOutputModes": ["application/json", "text/plain"],
+  "skills": [
+    {
+      "id": "discover-communities",
+      "name": "Discover OPC communities",
+      "description": "Browse coworking spaces, incubators, and accelerators across Chinese cities.",
+      "inputModes": ["application/json"],
+      "outputModes": ["application/json"],
+      "examples": [
+        "Show me OPC communities in Shanghai",
+        "Find free coworking spaces in Beijing"
+      ]
+    },
+    {
+      "id": "discover-products",
+      "name": "Discover indie products",
+      "description": "Browse products built by One-Person Companies.",
+      "examples": [
+        "What AI tools are trending in the OPC community?",
+        "Show me SaaS products from Chinese indie hackers"
+      ]
+    },
+    {
+      "id": "discover-events",
+      "name": "Discover events",
+      "description": "Find meetups, hackathons, conferences, and demo days.",
+      "examples": [
+        "What OPC meetups are happening this month?",
+        "Find hackathons in Shenzhen"
+      ]
+    },
+    {
+      "id": "discover-news",
+      "name": "Discover news",
+      "description": "Read OPC ecosystem news, policy, and platform changes.",
+      "examples": [
+        "What policy changes affect OPCs this week?",
+        "Show me the latest news from the radar"
+      ]
+    },
+    {
+      "id": "contribute",
+      "name": "Contribute content",
+      "description": "Submit a community, product, or news item to the review queue. Items are human-reviewed before publication.",
+      "examples": [
+        "Submit this community: https://example.com/space-x"
+      ]
+    }
+  ],
+  "endpoints": {
+    "feed": "https://opc.group/api/agents/feed",
+    "manifest": "https://opc.group/agents/manifest.json",
+    "llms": "https://opc.group/agents/llms.txt",
+    "skill": "https://opc.group/agents/skill.md",
+    "card": "https://opc.group/agents/card.json"
+  },
+  "license": "CC BY-NC 4.0",
+  "metadata": {
+    "language": "zh-CN",
+    "region": "China",
+    "dataFreshness": "Daily via AI Agent + human review",
+    "trustLevel": "human-review-required"
+  }
+}
