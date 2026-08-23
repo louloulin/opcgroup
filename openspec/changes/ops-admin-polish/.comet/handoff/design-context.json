@@ -1,0 +1,13 @@
+{
+  "change": "ops-admin-polish",
+  "phase": "design",
+  "mode": "compact",
+  "canonical_spec": "openspec",
+  "generated_by": "comet-handoff.sh",
+  "context_hash": "b5c7f2e56c90347194e4b6cec741596f8fd1fd4dfaad6a46fd7114166cbee592",
+  "files": [
+    { "path": "openspec/changes/ops-admin-polish/proposal.md", "sha256": "79e624a2a21197d24f42f0675a48af5ccf3f5de836ef9cd612f0e563951a38ba" },
+    { "path": "openspec/changes/ops-admin-polish/design.md", "sha256": "f554bb7780daffdb4efde35a346baac56af2d277602d352fba12fa9dd9a72bc8" },
+    { "path": "openspec/changes/ops-admin-polish/tasks.md", "sha256": "4d3bc92b359f8623de6dc0f129fd0289bed6a41b621eb5eeb7d630a25f92597f" }
+  ]
+}

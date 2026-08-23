@@ -1,0 +1,15 @@
+{
+  "change": "mastra-api-key-runtime-truth",
+  "phase": "design",
+  "mode": "compact",
+  "canonical_spec": "openspec",
+  "generated_by": "comet-handoff.sh",
+  "context_hash": "21db086715d802e92b9bd7787bc3ad44a60d2de0f96c103b1830c4e73a1b3b57",
+  "files": [
+    { "path": "openspec/changes/mastra-api-key-runtime-truth/proposal.md", "sha256": "a36952888b63033067678ae5b44c07c02a56c0835494c6e4c9a207b3db668842" },
+    { "path": "openspec/changes/mastra-api-key-runtime-truth/design.md", "sha256": "bddda6565d5ddf7e00e84fd305cb6a1f7f90e2d3f644c3050ebecf519a774581" },
+    { "path": "openspec/changes/mastra-api-key-runtime-truth/tasks.md", "sha256": "1fa844a875dff4d89f33aeb02a3bbcd2f11e8363f0de14a5b19863f8f86a9761" },
+    { "path": "openspec/changes/mastra-api-key-runtime-truth/specs/mastra-api-key-runtime-truth/spec.md", "sha256": "e005f47a1b5ecc654441fdb6a271e77ef9e9f4abe84a156bb037314e5e4d6e10" },
+    { "path": "openspec/changes/mastra-api-key-runtime-truth/specs/mastra-model-runtime-override/spec.md", "sha256": "628746249184dfc1205f8c3ebb1596384426e64b19abe4a84deff43b9d8901bf" }
+  ]
+}

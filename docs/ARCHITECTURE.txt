@@ -1,0 +1,215 @@
+╔══════════════════════════════════════════════════════════════════════════════╗
+║                        OPC GROUP — SYSTEM ARCHITECTURE                      ║
+║                            opc.group · 2026-06-15                           ║
+╚══════════════════════════════════════════════════════════════════════════════╝
+
+
+ ┌─────────────────────────────────────────────────────────────────────────────┐
+ │                           ▲  BROWSER / CLIENT                              │
+ └─────────────────────────────────┬───────────────────────────────────────────┘
+                                   │
+                                   ▼
+ ┌─────────────────────────────────────────────────────────────────────────────┐
+ │                         FRONTEND LAYER                                      │
+ │                    Next.js 16 · App Router · RSC                            │
+ │                                                                             │
+ │  ┌──────────┐ ┌────────────┐ ┌───────┐ ┌───────┐ ┌──────┐ ┌──────┐       │
+ │  │    /     │ │/communities│ │/plaza │ │/radar │ │/news │ │/chat │       │
+ │  └──────────┘ └────────────┘ └───────┘ └───────┘ └──────┘ └──────┘       │
+ │  ┌──────────┐ ┌────────────┐ ┌───────┐ ┌───────┐ ┌─────────────────┐     │
+ │  │/agents   │ │/events     │ │/tools │ │/venues│ │/admin/*         │     │
+ │  └──────────┘ └────────────┘ └───────┘ └───────┘ └─────────────────┘     │
+ │       │                     (shadcn/ui · Tailwind · Radix)                 │
+ └───────┼────────────────────────────────────────────────────────────────────┘
+         │                         │
+         │  HTTP / SSE             │  Server Actions / API
+         ▼                         ▼
+ ┌─────────────────────────────────────────────────────────────────────────────┐
+ │                           API LAYER                                         │
+ │                                                                             │
+ │  ┌──────────────────────┐    ┌──────────────────────────────────────────┐  │
+ │  │ /api/chat            │    │ /api/chat-v2                             │  │
+ │  │ (Mastra handler)     │    │ (Multi-model SSE — direct fetch)         │  │
+ │  │                      │    │                                          │  │
+ │  │  POST → stream       │    │  POST → resolve model → upstream SSE    │  │
+ │  │  GET  → recall msgs  │    │  Handles OpenAI/DeepSeek/MiniMax/       │  │
+ │  │                      │    │  Anthropic wire protocols                │  │
+ │  └──────────┬───────────┘    └──────────────┬───────────────────────────┘  │
+ │             │                               │                              │
+ │  ┌──────────┴───────────────────────────────┴──────────────────────────┐  │
+ │  │ /api/radar  /api/news  /api/communities  /api/products  /api/search│  │
+ │  │ /api/admin/sources  /api/admin/models  /api/admin/review/*        │  │
+ │  │ /api/register  /api/search-index                                   │  │
+ │  └─────────────────────────────────────────────────────────────────────┘  │
+ └─────────────────────────────────┬───────────────────────────────────────────┘
+                                   │
+          ┌────────────────────────┼─────────────────────────┐
+          │                        │                         │
+          ▼                        ▼                         ▼
+ ┌─────────────────┐  ┌───────────────────────┐  ┌────────────────────────────┐
+ │  AI AGENT LAYER │  │   PROVIDER SYSTEM     │  │      DATA LAYER            │
+ │  (Mastra)       │  │ (Dynamic Model Resolv │  │    (Supabase / Postgres)   │
+ │                 │  │  er)                  │  │                            │
+ │ ┌─────────────┐ │  │                       │  │ ┌────────────────────────┐ │
+ │ │opc-discovery│ │  │  resolveModel()       │  │ │ data_sources           │ │
+ │ │  -agent     │ │  │  ┌─────────────────┐  │  │ │  (rss,json-api,csv,  │ │
+ │ │             │ │  │  │1. ai_models DB  │  │  │ │   url-quote,html-    │ │
+ │ │ batch mode: │ │  │  │   is_default=t  │  │  │ │   scrape)             │ │
+ │ │  orchestrat.│ │  │  │2. env vars      │  │  │ ├────────────────────────┤ │
+ │ │ chat mode:  │ │  │  │   OPENAI_API_KEY│  │  │ │ extracted_items        │ │
+ │ │  /api/chat  │ │  │  │   DEEPSEEK_...  │  │  │ │  (pending_review →    │ │
+ │ └──────┬──────┘ │  │  │   MINIMAX_...   │  │  │ │   published/rejected)  │ │
+ │ ┌──────┴──────┐ │  │  │   ANTHROPIC_... │  │  │ ├────────────────────────┤ │
+ │ │opc-chat-    │ │  │  │3. fallback null │  │  │ │ review_queue           │ │
+ │ │  agent      │ │  │  └────────┬────────┘  │  │ │  (pending → approved/  │ │
+ │ │             │ │  │           │            │  │ │   rejected)             │ │
+ │ │ /chat UI    │ │  │  ┌────────▼────────┐  │  │ ├────────────────────────┤ │
+ │ │ submit_rev. │ │  │  │  Provider Adaptr │  │  │ │ agent_runs             │ │
+ │ └─────────────┘ │  │  │  ┌─────────────┐│  │  │ │  (running/success/    │ │
+ │                 │  │  │  │ OpenAI       ││  │  │ │   failed/partial)      │ │
+ │ ┌─────────────┐ │  │  │  │ DeepSeek    ││  │  │ ├────────────────────────┤ │
+ │ │  MASTRA     │ │  │  │  │ MiniMax     ││  │  │ │ ai_models              │ │
+ │ │  TOOLS      │ │  │  │  │ Anthropic   ││  │  │ │  (multi-provider,     │ │
+ │ │             │ │  │  │  │ Custom      ││  │  │ │   is_default, enabled) │ │
+ │ │ fetch-rss   │ │  │  │  └─────────────┘│  │  │ ├────────────────────────┤ │
+ │ │ fetch-url   │ │  │  └─────────────────┘  │  │ │ Published tables:       │ │
+ │ │ fetch-html- │ │  │                       │  │ │  communities            │ │
+ │ │  scrape     │ │  └───────────────────────┘  │ │  products               │ │
+ │ │ submit-     │ │                             │ │  news                   │ │
+ │ │  review     │ │◄────────────────────────────│ │  events                 │ │
+ │ └─────────────┘ │  normalizeWithLLM() uses     │ │  tools                  │ │
+ │                 │  provider to normalize        │ │  venues                 │ │
+ └────────┬────────┘  raw items before insert      │ │  radar_issues/items    │ │
+          │                                         │ │  users                  │ │
+          │                                         │ │  audit_log              │ │
+          │                                         │ └────────────────────────┘ │
+          │                                         └──────────────┬─────────────┘
+          │                                                        │
+          ▼                                                        │
+ ┌───────────────────────────────────────────────────────────────────┘
+ │                      ORCHESTRATOR
+ │              src/lib/agent/orchestrator.ts
+ │
+ │   runAgent(sourceId?)
+ │       │
+ │       ├── 1. Fetch enabled data_sources from Supabase
+ │       │
+ │       ├── 2. Dispatch to fetcher by source.kind:
+ │       │       ┌─────────────┬──────────────┬─────────┬──────────────┬────────────┐
+ │       │       │ kind="rss"  │ kind="json-  │kind=csv │kind="url-   │kind="html- │
+ │       │       │ fetchRss()  │ api"         │fetchCsv │ quote"      │ scrape"    │
+ │       │       │             │ fetchJsonApi │()       │ fetchUrl()  │ fetchHtml  │
+ │       │       │             │ ()           │         │             │ Scrape()   │
+ │       │       └─────────────┴──────────────┴─────────┴──────────────┴────────────┘
+ │       │
+ │       ├── 3. Dedupe by url_hash (SHA-256, DEDUPE_WINDOW_DAYS)
+ │       │
+ │       ├── 4. normalizeWithLLM(raw) → AI-normalized fields
+ │       │       (falls back to rule-based if no LLM configured)
+ │       │
+ │       ├── 5. Truncate raw_text to MAX_RAW_TEXT_CHARS (50K)
+ │       │
+ │       └── 6. INSERT extracted_items + review_queue
+ │               (status = "pending_review" / "pending")
+ │
+ └─────────────────────────────────────────────────────────────────────────────
+
+
+ ══════════════════════════════════════════════════════════════════════════════
+                         DATA PIPELINE  (end-to-end flow)
+ ══════════════════════════════════════════════════════════════════════════════
+
+ ┌────────────┐    ┌──────────────────┐    ┌────────────────┐    ┌───────────┐    ┌──────────────┐
+ │  External  │    │  AI Agent /      │    │ extracted_items│    │  Human    │    │  Published   │
+ │  Sources   │───►│  Orchestrator    │───►│                │───►│  Admin    │───►│  Tables      │
+ │            │    │                  │    │ (pending_review│    │  Review   │    │              │
+ │ RSS feeds  │    │ 1. Fetch raw    │    │  status)       │    │           │    │ communities  │
+ │ JSON APIs  │    │ 2. Dedupe       │    │                │    │ /admin/   │    │ products     │
+ │ CSV files  │    │ 3. Normalize    │    │    │           │    │ review    │    │ news         │
+ │ URL quotes │    │    (LLM or      │    │    ▼           │    │           │    │ events       │
+ │ HTML scrape│    │     rule-based) │    │ review_queue   │    │ approve → │    │ tools        │
+ │            │    │ 4. Truncate     │    │ (pending)      │    │ reject →  │    │ venues       │
+ │ opcquan.com│    │ 5. Persist      │    │                │    │  discard  │    │ radar_issues │
+ └────────────┘    └──────────────────┘    └────────────────┘    └───────────┘    └──────────────┘
+        ▲                                                                 │
+        │                                              ┌─────────────────┘
+        │                                              │
+        │                                              ▼
+        │                                    ┌──────────────────┐
+        │                                    │ audit_log         │
+        │                                    │ (approve/reject   │
+        │                                    │  with actor+time) │
+        │                                    └──────────────────┘
+        │
+ ┌──────┴──────────────────────────────────────────────────────────────────────────────┐
+ │                           CRAWLER                                                    │
+ │                  scripts/crawl-opcquan.ts                                            │
+ │                                                                                      │
+ │  Fetches HTML from opcquan.com → regex-extracts __next_f.push() JSON payloads       │
+ │  (Next.js Flight data) → parses structured records for:                             │
+ │     /plaza       → initialPlazaUsers[] (创业者 + 项目)                               │
+ │     /radar       → radarIssues[] + radar items                                       │
+ │     /news        → newsList[] / initialNews[]                                        │
+ │     /communities → initialCommunities[]                                              │
+ │     /local       → initialCities[] (同城场地)                                        │
+ │                                                                                      │
+ │  Writes → extracted_items + review_queue (waits for human review)                   │
+ │  Tracks cursor in opcquan_crawl_state (incremental, last_seen_id)                   │
+ │                                                                                      │
+ │  Usage: pnpm tsx scripts/crawl-opcquan.ts [products|radar|news|communities|venues]  │
+ └──────────────────────────────────────────────────────────────────────────────────────┘
+
+
+ ══════════════════════════════════════════════════════════════════════════════
+                       DUAL-CHANNEL CHAT ARCHITECTURE
+ ══════════════════════════════════════════════════════════════════════════════
+
+  ┌──────────────┐                        ┌──────────────────┐
+  │  /chat page  │──POST (AI SDK fmt)────►│  /api/chat       │
+  │  (useChat)   │◄──SSE (UIMessage)─────│  (Mastra)        │
+  └──────────────┘                        │                  │
+                                          │  opc-chat-agent  │
+                                          │  + fetch_url     │
+                                          │  + submit_review │
+                                          │  + Mastra memory │
+                                          └──────────────────┘
+
+  ┌──────────────┐                        ┌──────────────────┐
+  │  /chat page  │──POST (raw JSON)──────►│  /api/chat-v2    │
+  │  (useChat)   │◄──SSE (custom fmt)────│  (Multi-model)   │
+  └──────────────┘                        │                  │
+                                          │  resolveModel()  │
+                                          │  → OpenAI-compat │
+                                          │  → Anthropic     │
+                                          │  → DeepSeek      │
+                                          │  → MiniMax       │
+                                          │  No agent/tools  │
+                                          └──────────────────┘
+
+
+ ══════════════════════════════════════════════════════════════════════════════
+                         KEY FILES & DIRECTORIES
+ ══════════════════════════════════════════════════════════════════════════════
+
+  src/app/(main)/............. Public pages (/, /communities, /plaza, /radar, etc.)
+  src/app/admin/(authed)/.... Admin CRUD (sources, models, review, communities, etc.)
+  src/app/api/chat/.......... Mastra chat route (agent + memory)
+  src/app/api/chat-v2/....... Multi-model SSE route (direct upstream)
+  src/app/agents/............ AI Agent index page + llms.txt + manifest.json
+  src/mastra/................ Mastra framework (agents + tools)
+    agents/opc-discovery-agent.ts ... Batch + interactive discovery agent
+    agents/opc-chat-agent.ts ....... Conversational chat agent
+    tools/fetch-rss.ts ............ RSS/Atom parser (rss-parser)
+    tools/fetch-url.ts ............ Single-URL excerpt (cheerio)
+    tools/fetch-html-scrape.ts .... Config-driven HTML scraper (cheerio)
+    tools/submit-review.ts ........ Persist to extracted_items + review_queue
+  src/lib/agent/
+    orchestrator.ts ........... Core pipeline: fetch → dedupe → normalize → persist
+    providers/resolver.ts ..... Dynamic model resolver (DB → env → null)
+    providers/llm.ts .......... chatComplete() + normalizeWithLLM()
+    providers/adapters/ ....... OpenAI-compatible + Anthropic adapters
+    tools/ .................... Fetcher implementations (rss, json-api, csv, url, html-scrape)
+  src/lib/supabase/ .......... Client, server, admin, data-service, fingerprint
+  scripts/crawl-opcquan.ts ... Real opcquan.com crawler (Next.js Flight payload)
+  scripts/agent-run.ts ....... CLI entry: pnpm agent:run [sourceId]
+  supabase/migrations/ ....... 5 migrations (schema → admin/agent → multi-model → crawler → promote)

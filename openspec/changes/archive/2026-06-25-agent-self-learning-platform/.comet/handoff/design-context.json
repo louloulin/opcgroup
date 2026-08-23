@@ -1,0 +1,24 @@
+{
+  "change": "agent-self-learning-platform",
+  "phase": "design",
+  "mode": "compact",
+  "canonical_spec": "openspec",
+  "generated_by": "comet-handoff.sh",
+  "context_hash": "9ede763d54fd612500f1110eba43ce603d21fd9f0fd43c04b9cc14abaed935af",
+  "files": [
+    { "path": "openspec/changes/agent-self-learning-platform/proposal.md", "sha256": "bb20ccf9c6db981fb5a208164ebf3ad525cc1fa47a1cb841ad52796367f221dd" },
+    { "path": "openspec/changes/agent-self-learning-platform/design.md", "sha256": "0ae6538495ac8b7ba3eb99144bcb722cd2ad8de3bd7b2b8e5f4fe96e259b8e66" },
+    { "path": "openspec/changes/agent-self-learning-platform/tasks.md", "sha256": "cc472affd913fbe769db2fe6489c4d6d2f201b828982c5c6e19219f1f0cf9bc6" },
+    { "path": "openspec/changes/agent-self-learning-platform/specs/admin-agent-page/spec.md", "sha256": "d0e67a3bf87431048d5b7eb60d8910a1ae2ab98f43e72ef824c47c9489c44ca5" },
+    { "path": "openspec/changes/agent-self-learning-platform/specs/admin-routing-fix/spec.md", "sha256": "597ec63a55a0492a072169a775f25117d6f7a33c18425fff33f7795d45675c3a" },
+    { "path": "openspec/changes/agent-self-learning-platform/specs/agent-self-learning/spec.md", "sha256": "4fb0d6a6e90a284dbfd35cd59783159ad25af302141a96acc012e52dc3a7e497" },
+    { "path": "openspec/changes/agent-self-learning-platform/specs/curator-agent/spec.md", "sha256": "4e8a400a750c750f3692f032f853952ef46f104e45a680095ffc84af2a0f35fc" },
+    { "path": "openspec/changes/agent-self-learning-platform/specs/mastra-evals/spec.md", "sha256": "529cee8c6b0b8aea2aec1adc85c96da44d122fb500f48487e56d687a348195ab" },
+    { "path": "openspec/changes/agent-self-learning-platform/specs/mastra-mcp/spec.md", "sha256": "2ee0efad53be7b2f4d5e8b3748085b8ee24a839ad7da91b2a998259619e142c8" },
+    { "path": "openspec/changes/agent-self-learning-platform/specs/mastra-memory-rag/spec.md", "sha256": "5574993a215d750e395aa83c03abeca132e495b3838fb73ba620c33ca941c3bc" },
+    { "path": "openspec/changes/agent-self-learning-platform/specs/mastra-workflows/spec.md", "sha256": "2d972a38c0586c1e6dbe38441d5ac01dd66a2aea375e3115d9ad683bb9fc0d1d" },
+    { "path": "openspec/changes/agent-self-learning-platform/specs/model-dedup/spec.md", "sha256": "c0522ad9376565f966827f00a3e1316e341391a9cc1fd7defe2aeef411754c0c" },
+    { "path": "openspec/changes/agent-self-learning-platform/specs/sort-toggle/spec.md", "sha256": "759b4942d4337f9b19cddac2caecfce6b8a74feccd551f795740f3ce910b2ba4" },
+    { "path": "openspec/changes/agent-self-learning-platform/specs/source-kind-completeness/spec.md", "sha256": "24a77ca9708ad8a42f90571fe2bc94d079265a269ed270377bd338c05909ef95" }
+  ]
+}

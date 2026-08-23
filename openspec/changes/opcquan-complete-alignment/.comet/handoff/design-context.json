@@ -1,0 +1,16 @@
+{
+  "change": "opcquan-complete-alignment",
+  "phase": "design",
+  "mode": "compact",
+  "canonical_spec": "openspec",
+  "generated_by": "comet-handoff.sh",
+  "context_hash": "326de4324ff5c9fe25631ba39799b25cc6ba3a58940abc5cb584050e8f05370a",
+  "files": [
+    { "path": "openspec/changes/opcquan-complete-alignment/proposal.md", "sha256": "a346719f6008358684c69e975ca4381e89244fb94eb89d978d954c651ef8ef12" },
+    { "path": "openspec/changes/opcquan-complete-alignment/design.md", "sha256": "0c355a137cb2d53db2cdd6e38f3d97c13d6f1462adf82487fe8e005ff6507f85" },
+    { "path": "openspec/changes/opcquan-complete-alignment/tasks.md", "sha256": "86f11b5e2945c39979b074a9ae2aa2548c830e6f98cf176d84c50798785a8803" },
+    { "path": "openspec/changes/opcquan-complete-alignment/specs/content-display-upgrade/spec.md", "sha256": "63423c2fc82b95058d89021eae17df7e55ad5eeffeb1bace7892e9f0f46ea46c" },
+    { "path": "openspec/changes/opcquan-complete-alignment/specs/crawl-pipeline-enhance/spec.md", "sha256": "0517e44427ec29e5010efdf3be933a23495d11060dc128855e5e9a887450cb68" },
+    { "path": "openspec/changes/opcquan-complete-alignment/specs/ui-interaction-polish/spec.md", "sha256": "8891eaa290a30043264fd3cc800d8c5a23048ad470a963c461637c0a9fa9937a" }
+  ]
+}
