@@ -1,0 +1,8 @@
+allowBuilds:
+  esbuild: set this to true or false
+  sharp: false
+  unrs-resolver: false
+minimumReleaseAgeExclude:
+  - '@mastra/memory@1.21.1'
+  - '@mastra/pg@1.14.1'
+  - '@mastra/mcp@1.12.0'

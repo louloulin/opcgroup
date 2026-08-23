@@ -1,0 +1,38 @@
+# Build & dev caches — never ship to Vercel
+.next/
+.next/dev/
+.next/cache/
+out/
+node_modules/
+.turbo/
+
+# Capacitor / native shells (Vercel only serves the Web app)
+android/
+ios/
+harmonyos/
+opc-group/android/
+opc-group/ios/
+opc-group/harmonyos/
+
+# Build pipeline scripts that are not part of the runtime
+opc-group/scripts/build-app.sh
+opc-group/scripts/build-app-inject.py
+opc-group/scripts/build-app-cleanup.py
+opc-group/scripts/build-app-actions-stub.py
+
+# Local artifacts & logs
+*.log
+*.tgz
+.env*
+!.env.example
+.vercel/.tmp
+.DS_Store
+
+# Tests & scratch
+**/__tests__/**
+**/_tmp/**
+**/*.test.ts
+**/*.spec.ts
+
+# Generated Capacitor web assets (synced from out/ by `npx cap sync`)
+opc-group/android/app/src/main/assets/public/
