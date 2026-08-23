@@ -1,0 +1,44 @@
+name: Documentation
+description: 文档错别字、缺失、过时、链接失效
+title: "[Docs]: "
+labels: ["documentation", "good first issue"]
+assignees: []
+
+body:
+  - type: markdown
+    attributes:
+      content: |
+        文档改动也算贡献！请指出位置 + 当前内容 + 期望内容。
+
+  - type: input
+    id: location
+    attributes:
+      label: 文件路径 + 行号 / 章节
+      description: 例如 docs/API.md §7 错误码
+      placeholder: "docs/DEPLOYMENT.md §3 Supabase 生产配置"
+    validations:
+      required: true
+
+  - type: textarea
+    id: current
+    attributes:
+      label: 当前内容
+      description: 引用原文
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposed
+    attributes:
+      label: 期望内容
+      description: 应该改成什么
+    validations:
+      required: true
+
+  - type: textarea
+    id: rationale
+    attributes:
+      label: 为什么
+      description: 一句话解释
+    validations:
+      required: false

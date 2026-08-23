@@ -1,0 +1,33 @@
+# CODEOWNERS — 谁 review 哪部分
+
+# 默认 owner
+*                       @opcgroup/maintainers
+
+# 数据库迁移与 schema
+/supabase/              @opcgroup/db-admins
+/supabase/migrations/   @opcgroup/db-admins
+
+# Mastra / AI 框架
+/src/mastra/            @opcgroup/ai-admins
+/src/lib/agent/         @opcgroup/ai-admins
+
+# Admin 后台
+/src/app/admin/         @opcgroup/admin-admins
+/src/app/api/admin/     @opcgroup/admin-admins
+/src/components/admin/  @opcgroup/admin-admins
+/src/lib/admin/         @opcgroup/admin-admins
+
+# 移动端 Capacitor
+/android/               @opcgroup/mobile-admins
+/ios/                   @opcgroup/mobile-admins
+/harmonyos/             @opcgroup/mobile-admins
+
+# 文档
+/docs/                  @opcgroup/docs-admins
+/*.md                   @opcgroup/docs-admins
+
+# CI / 部署
+/.github/               @opcgroup/devops
+/scripts/publish.sh     @opcgroup/devops
+/scripts/build-app.sh   @opcgroup/devops
+/vercel.json            @opcgroup/devops

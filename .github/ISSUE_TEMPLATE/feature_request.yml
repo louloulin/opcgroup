@@ -1,0 +1,59 @@
+name: Feature Request
+description: 提议一个新功能或能力
+title: "[Feature]: "
+labels: ["enhancement", "needs-triage"]
+assignees: []
+
+body:
+  - type: markdown
+    attributes:
+      content: |
+        先看一遍 [README](../README.md) 和 [ROADMAP](../README.md#路线图) 避免重复提议。
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: 你要解决的问题
+      description: "我正在尝试 ____，但 ____ 让它很难。"
+      placeholder: |
+        我正在尝试在一个城市内查看 OPC 社区的活动日程，但目前没有专门的城市活动页面。
+    validations:
+      required: true
+
+  - type: textarea
+    id: solution
+    attributes:
+      label: 提议的方案
+      description: 你希望看到什么样的 UI / API？
+      placeholder: |
+        在 /local/[city] 下加一个 events 子页，按日期倒序展示活动。
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: 考虑过的替代方案
+      description: 其他方案？为什么不选？
+    validations:
+      required: false
+
+  - type: textarea
+    id: context
+    attributes:
+      label: 补充说明
+      description: 截图、原型链接、相关 issue
+    validations:
+      required: false
+
+  - type: dropdown
+    id: effort
+    attributes:
+      label: 估算工作量
+      description: 你感觉这个 feature 多大？
+      options:
+        - "small (≤ 1 天, 单文件改动)"
+        - "medium (1-3 天, 跨 2-3 文件)"
+        - "large (> 3 天, 需要新组件 / DB 改动)"
+    validations:
+      required: false

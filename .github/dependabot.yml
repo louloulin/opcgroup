@@ -1,0 +1,52 @@
+# Dependabot — 自动依赖更新
+# https://docs.github.com/en/code-security/dependabot
+
+version: 2
+
+updates:
+  # pnpm（lockfile 由 pnpm 维护，Dependabot 仅生成 PR）
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "Asia/Shanghai"
+    open-pull-requests-limit: 10
+    reviewers:
+      - "opcgroup/maintainers"
+    labels:
+      - "dependencies"
+      - "automerge-candidate"
+    commit-message:
+      prefix: "deps"
+    groups:
+      next-and-react:
+        patterns:
+          - "next"
+          - "react"
+          - "react-dom"
+          - "@types/react"
+          - "@types/react-dom"
+      mastra:
+        patterns:
+          - "@mastra/*"
+      supabase:
+        patterns:
+          - "@supabase/*"
+      typescript:
+        patterns:
+          - "typescript"
+          - "@types/*"
+
+  # GitHub Actions
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    reviewers:
+      - "opcgroup/devops"
+    labels:
+      - "dependencies"
+      - "ci"

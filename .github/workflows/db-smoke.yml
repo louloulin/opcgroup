@@ -1,0 +1,32 @@
+name: DB Smoke
+
+on:
+  workflow_dispatch:
+  schedule:
+    # 每天 UTC 02:00 (= Asia/Shanghai 10:00)
+    - cron: "0 2 * * *"
+
+jobs:
+  db-smoke:
+    name: Supabase DB Smoke
+    runs-on: ubuntu-latest
+    if: ${{ github.repository == 'opcgroup/opc-group' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Start local Supabase
+        run: supabase start
+      - name: Reset DB (apply migrations + seed)
+        run: supabase db reset --no-seed && supabase db reset
+      - name: Run smoke test
+        run: node scripts/supabase-smoke.mjs
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ env.SUPABASE_ANON_KEY }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ env.SUPABASE_SERVICE_ROLE_KEY }}
+          SUPABASE_JWT_SECRET: ${{ env.SUPABASE_JWT_SECRET }}

@@ -1,0 +1,93 @@
+name: Bug Report
+description: 报告一个明确的 bug（功能未按文档工作、报错、崩溃、性能退化）
+title: "[Bug]: "
+labels: ["bug", "needs-triage"]
+assignees: []
+
+body:
+  - type: markdown
+    attributes:
+      content: |
+        感谢你提 Bug！请填写以下信息。**缺少必要信息的问题会被自动关闭**。
+
+  - type: input
+    id: version
+    attributes:
+      label: OPC Group 版本 / commit
+      description: 哪个 commit 触发了 bug（`git rev-parse HEAD` 或 v0.1.0）
+      placeholder: "v0.1.0 或 main @ abc1234"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: environment
+    attributes:
+      label: 环境
+      description: 哪个环境复现？
+      options:
+        - "本地 dev (pnpm dev)"
+        - "本地 Supabase (Docker)"
+        - "托管 Supabase"
+        - "Vercel preview"
+        - "Vercel production"
+        - "Android (Capacitor)"
+        - "iOS (Capacitor)"
+        - "HarmonyOS"
+      validations:
+        required: true
+
+  - type: input
+    id: node-pnpm
+    attributes:
+      label: Node / pnpm 版本
+      description: 跑 `node --version && pnpm --version`
+      placeholder: "Node 20.10.0 / pnpm 11.5.1"
+    validations:
+      required: false
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      description: 一步步来，越具体越好
+      placeholder: |
+        1. pnpm db:start
+        2. pnpm dev
+        3. 访问 http://localhost:3010/plaza
+        4. 点 "深圳" filter
+        5. 看到 500 错误
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期望行为
+      description: 应该发生什么
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: 实际行为
+      description: 实际发生了什么
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: 日志 / 截图
+      description: 粘贴报错、控制台输出、相关截图
+      render: shell
+    validations:
+      required: false
+
+  - type: textarea
+    id: context
+    attributes:
+      label: 补充说明
+      description: 浏览器、操作系统、是否与某个 change 关联、其他
+    validations:
+      required: false

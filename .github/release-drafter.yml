@@ -1,0 +1,70 @@
+name: Release Drafter
+
+# See https://github.com/release-drafter/release-drafter for config reference.
+
+change-template: "- $TITLE (#$NUMBER) @$AUTHOR"
+exclude-labels:
+  - "skip-changelog"
+version-resolver:
+  major:
+    labels:
+      - "breaking"
+  minor:
+    labels:
+      - "feature"
+      - "enhancement"
+  patch:
+    labels:
+      - "bug"
+      - "fix"
+  default: patch
+categories:
+  - title: "⚠️ Breaking Changes"
+    labels:
+      - "breaking"
+      - "breaking-change"
+  - title: "🚀 Features"
+    labels:
+      - "feature"
+      - "enhancement"
+      - "feat"
+  - title: "🐛 Bug Fixes"
+    labels:
+      - "bug"
+      - "fix"
+  - title: "⚡ Performance"
+    labels:
+      - "performance"
+      - "perf"
+  - title: "♻️ Refactoring"
+    labels:
+      - "refactor"
+  - title: "📝 Documentation"
+    labels:
+      - "documentation"
+      - "docs"
+  - title: "✅ Tests"
+    labels:
+      - "test"
+      - "tests"
+  - title: "🔧 Build / CI"
+    labels:
+      - "build"
+      - "ci"
+  - title: "🔨 Maintenance"
+    labels:
+      - "chore"
+      - "style"
+  - title: "📦 Dependencies"
+    labels:
+      - "dependencies"
+template: |
+  # Changes
+
+  $CHANGES
+
+  **Full Changelog**: https://github.com/$OWNER/$REPOSITORY/compare/$PREVIOUS_TAG...v$RESOLVED_VERSION
+
+  ## Contributors
+
+  $CONTRIBUTORS

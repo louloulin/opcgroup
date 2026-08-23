@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 💬 社区 / 用法问题
+    url: https://github.com/opcgroup/opc-group/discussions
+    about: 使用问题、想法、最佳实践请去 Discussions
+  - name: 🔒 安全漏洞
+    url: https://github.com/opcgroup/opc-group/security/advisories/new
+    about: 请勿在公开 Issue 提安全漏洞，用 GitHub Security Advisories
+  - name: 💼 商务合作
+    url: mailto:hello@opc-group.dev
+    about: 企业合作请直接发邮件
