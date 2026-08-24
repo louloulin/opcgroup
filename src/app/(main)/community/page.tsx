@@ -5,7 +5,8 @@ import { Plus, Sparkles, ArrowRight, Building2, MessageCircle, Briefcase } from 
 
 import type { Metadata } from "next";
 import { pageMetadata } from "@/lib/metadata";
-import { NoteCard, type CommunityNote } from "./_components/note-card";
+import { NoteMasonry } from "./_components/note-masonry";
+import type { CommunityNote } from "./_components/note-card";
 import { apiFetchJson } from "@/lib/api";
 import { getCommunityFeedSafe as _fallback } from "@/lib/supabase/data-service"; // 直连回退：仅当 /api/v1/community/feed 不可用时启用
 import { TrendingSidebar } from "./_components/trending-sidebar";
@@ -88,11 +89,8 @@ export default async function CommunityPage() {
               {notes.length === 0 ? (
                 <EmptyFeed />
               ) : (
-                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-3 gap-3 sm:gap-4">
-                  {notes.map((n) => (
-                    <NoteCard key={n.id} n={n} />
-                  ))}
-                </div>
+                // A3 瀑布流布局
+                <NoteMasonry notes={notes as CommunityNote[]} />
               )}
 
               {/* Agent collaboration section */}

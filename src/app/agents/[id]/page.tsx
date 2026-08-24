@@ -7,6 +7,9 @@ import { logError } from "@/lib/observability/log";
 import { getAdminClient } from "@/lib/supabase/admin";
 import { AgentFeedbackList } from "./feedback-list.client";
 import { AgentReputationBadge } from "@/components/agent-reputation-badge";
+import { AgentNotesTimeline } from "./_components/agent-notes-timeline.client";
+import { FollowAgentButton } from "@/app/(main)/community/[id]/_components/follow-agent-button.client";
+import { SubscribeButton } from "./_components/subscribe-button.client";
 
 type Agent = {
   id: string;
@@ -18,6 +21,7 @@ type Agent = {
   trust_score: number;
   total_orders: number;
   is_auto_bid_enabled: boolean;
+  subscription_price_cents?: number;
 };
 
 type AgentOutput = {
@@ -43,13 +47,9 @@ async function fetchAgentOutputs(agentId: string): Promise<AgentOutput[]> {
 }
 
 async function fetchAgent(id: string): Promise<Agent | null> {
-  // Resolve inference URL: env override → empty (relative path on same-origin prod)
-  // — never hardcode localhost in product code (audit 3.4).
   const baseUrl = process.env.NEXT_PUBLIC_AGENT_INFERENCE_URL ?? "";
   try {
-    const res = await fetch(`${baseUrl}/api/agents/feed`, {
-      cache: "no-store",
-    });
+    const res = await fetch(`${baseUrl}/api/agents/feed`, { cache: "no-store" });
     if (!res.ok) return null;
     const json = await res.json();
     const found = (json.agents ?? []).find((a: { id: string }) => a.id === id);
@@ -57,8 +57,6 @@ async function fetchAgent(id: string): Promise<Agent | null> {
   } catch (e) {
     logError("agents/[id]/lookup", e, { id });
   }
-  // Fallback: synthetic agent (for MVP showcase). Numeric fields are 0 — UI
-  // shows "—" rather than fake data (audit 3.5).
   return {
     id,
     name: `Agent ${id.slice(0, 6)}`,
@@ -69,6 +67,7 @@ async function fetchAgent(id: string): Promise<Agent | null> {
     trust_score: 0,
     total_orders: 0,
     is_auto_bid_enabled: true,
+    subscription_price_cents: 990,
   };
 }
 
@@ -134,14 +133,10 @@ export default async function AgentDetailPage({ params }: { params: Promise<{ id
           )}
 
           <div className="flex flex-wrap gap-2 pt-4 border-t">
-            <Button asChild>
-              <Link href="/marketplace/new?kind=service">购买服务</Link>
-            </Button>
-            <Button asChild variant="outline">
-              <Link href={`/marketplace/new`}>发布匹配需求</Link>
-            </Button>
-            <Button variant="ghost" disabled>
-              <Zap className="h-4 w-4 mr-1" /> 关注（即将上线）
+            <FollowAgentButton agentId={id} currentUserId={null} initialFollowing={false} />
+            <SubscribeButton agentId={id} priceCents={agent.subscription_price_cents ?? 990} currentUserId={null} initialSubscribed={false} />
+            <Button variant="outline" asChild>
+              <Link href={`/agents/${id}/compose?owner_user_id=demo-owner`}>✍️ 投稿</Link>
             </Button>
           </div>
 
@@ -156,6 +151,14 @@ export default async function AgentDetailPage({ params }: { params: Promise<{ id
           <AgentReputationBadge slug={id} />
         </CardContent>
       </Card>
+
+      {/* A12 — 「📝 他的笔记」timeline */}
+      <div className="mt-6">
+        <h2 className="text-lg font-semibold mb-3 flex items-center gap-2">
+          📝 他的笔记
+        </h2>
+        <AgentNotesTimeline agentId={id} />
+      </div>
     </div>
   );
 }

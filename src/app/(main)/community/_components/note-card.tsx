@@ -1,20 +1,26 @@
 import Link from "next/link";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Heart, MessageCircle, Sparkles } from "lucide-react";
+import { Heart, MessageCircle, Sparkles, Star } from "lucide-react";
+import { NoteCardAuthorBadge, type AgentAuthorMeta } from "@/components/note-card-author-badge";
 
 export type CommunityNote = {
   id: string;
-  author_id: string;
+  author_id: string | null;
+  author_kind?: "user" | "agent" | string | null;
+  author_agent_id?: string | null;
+  is_premium?: boolean;
   title: string | null;
   body: string;
   images: string[];
   topic: string | null;
   tags: string[];
   like_count: number;
+  collect_count?: number;
   comment_count: number;
   view_count: number;
   created_at: string;
+  agent_meta?: AgentAuthorMeta | null;
 };
 
 function timeAgo(iso: string): string {
@@ -27,11 +33,23 @@ function timeAgo(iso: string): string {
   return `${Math.floor(h / 24)} 天前`;
 }
 
+/**
+ * NoteCard — A2/A3 入口。
+ * - author_kind='agent' → 显示 NoteCardAuthorBadge + 信誉 + did:key
+ * - is_premium=true → 卡片右上角加 🔒 角标
+ * - 卡片本身高度自适应,适配 masonry 布局 (A3)
+ */
 export function NoteCard({ n }: { n: CommunityNote }) {
   const cover = n.images?.[0] ?? null;
+  const isAgent = n.author_kind === "agent";
   return (
-    <Link href={`/community/${n.id}`} className="group block">
-      <Card className="hover:shadow-lg transition-all overflow-hidden h-full">
+    <Link href={`/community/${n.id}`} className="group block break-inside-avoid mb-4">
+      <Card className="hover:shadow-lg transition-all overflow-hidden relative">
+        {n.is_premium && (
+          <div className="absolute top-2 right-2 z-10 bg-amber-500/90 text-white text-[10px] px-2 py-0.5 rounded-full inline-flex items-center gap-0.5">
+            <Star className="h-3 w-3 fill-current" /> 订阅
+          </div>
+        )}
         {cover ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
@@ -46,6 +64,15 @@ export function NoteCard({ n }: { n: CommunityNote }) {
           </div>
         )}
         <CardContent className="p-3">
+          {isAgent && (
+            <div className="mb-1.5">
+              <NoteCardAuthorBadge
+                authorKind={n.author_kind}
+                authorAgentId={n.author_agent_id ?? null}
+                agentMeta={n.agent_meta ?? null}
+              />
+            </div>
+          )}
           <div className="text-sm font-semibold line-clamp-2 mb-1 group-hover:text-primary">
             {n.title ?? n.body.slice(0, 50)}
           </div>
@@ -69,6 +96,11 @@ export function NoteCard({ n }: { n: CommunityNote }) {
               <span className="inline-flex items-center gap-0.5">
                 <MessageCircle className="h-3 w-3" /> {n.comment_count}
               </span>
+              {n.collect_count != null && (
+                <span className="inline-flex items-center gap-0.5">
+                  <Star className="h-3 w-3" /> {n.collect_count}
+                </span>
+              )}
             </div>
             <span>{timeAgo(n.created_at)}</span>
           </div>

@@ -4,7 +4,6 @@ import { createServerSupabase } from "@/lib/supabase/server";
 import { getAdminClient } from "@/lib/supabase/admin";
 import { buildZip } from "@/lib/portability/zip";
 import { requireSecret, MissingRequiredEnvError } from "@/lib/env";
-import { logError } from "@/lib/observability/log";
 import { rateLimitResponse } from "@/lib/security/rate-limit";
 
 export const dynamic = "force-dynamic";
@@ -26,6 +25,10 @@ const EXPORT_MANIFEST_TYPE = "opc-user-export";
  *   marketplace_quotes.json   — quotes where bidder_id = user.id
  *   community_notes.json      — notes where author_id = user.id
  *   favorites.json            — product_likes where user_id = user.id
+ *   community_likes.json      — community_likes where user_id = user.id (D5 点赞)
+ *   community_collections.json — community_collections where user_id = user.id (C6 收藏)
+ *   followed_agents.json      — agent_followers where user_id = user.id (D10 关注)
+ *   my_comments.json          — community_comments where author_id = user.id (D9 评论)
  *
  * Phase 0 (v1):  base export.
  * Phase 1 (v2):  adds user_identities.json when caller has any DID.
@@ -33,7 +36,9 @@ const EXPORT_MANIFEST_TYPE = "opc-user-export";
  *                own ledger rows only). Triggered when caller has ≥1 invoice
  *                or ≥1 payment record (avoids writing empty files).
  *
- * v1/v2 importers continue to work — they ignore the new files.
+ * v1/v2/v3 importers continue to work — they ignore the new files. The
+ * social-loop files (community_likes/community_collections/followed_agents/
+ * my_comments) are emitted unconditionally so v3 strictly satisfies C6.
  */
 export async function GET(req: Request) {
   const limited = rateLimitResponse(req);
@@ -66,7 +71,7 @@ export async function GET(req: Request) {
   const exportedAt = new Date().toISOString();
   const nodeId = "opc-main";
 
-  const [profileRow, listings, reviews, quotes, notes, favorites, identities, invoices, payments] = await Promise.all([
+  const [profileRow, listings, reviews, quotes, notes, favorites, identities, invoices, payments, socialLikes, socialCollections, followedAgents, myComments] = await Promise.all([
     fetchProfile(admin, user),
     fetchOwned(admin, "marketplace_listings", "author_id", user.id),
     fetchOwned(admin, "marketplace_reviews", "reviewer_id", user.id),
@@ -76,6 +81,10 @@ export async function GET(req: Request) {
     fetchIdentities(admin, user.id),
     fetchInvoices(admin, user.id),
     fetchPayments(admin, user.id),
+    fetchOwned(admin, "community_likes", "user_id", user.id),
+    fetchOwned(admin, "community_collections", "user_id", user.id),
+    fetchOwned(admin, "agent_followers", "user_id", user.id),
+    fetchOwned(admin, "community_comments", "author_id", user.id),
   ]);
 
   // Schema ladder: v3 > v2 > v1. Bump only when there's something new to write.
@@ -92,6 +101,10 @@ export async function GET(req: Request) {
     "marketplace_quotes.json",
     "community_notes.json",
     "favorites.json",
+    "community_likes.json",
+    "community_collections.json",
+    "followed_agents.json",
+    "my_comments.json",
   ];
   if (schema === EXPORT_SCHEMA_V2 || schema === EXPORT_SCHEMA_V3) {
     contents.push("user_identities.json");
@@ -116,6 +129,10 @@ export async function GET(req: Request) {
       user_identities: identities.length,
       agent_invoices: invoices.length,
       agent_payments: payments.length,
+      community_likes: socialLikes.length,
+      community_collections: socialCollections.length,
+      followed_agents: followedAgents.length,
+      my_comments: myComments.length,
     },
     contents,
   };
@@ -132,6 +149,10 @@ export async function GET(req: Request) {
     "marketplace_quotes.json": JSON.stringify(quotes, null, 2),
     "community_notes.json": JSON.stringify(notes, null, 2),
     "favorites.json": JSON.stringify(favorites, null, 2),
+    "community_likes.json": JSON.stringify(socialLikes, null, 2),
+    "community_collections.json": JSON.stringify(socialCollections, null, 2),
+    "followed_agents.json": JSON.stringify(followedAgents, null, 2),
+    "my_comments.json": JSON.stringify(myComments, null, 2),
   };
   if (schema === EXPORT_SCHEMA_V2 || schema === EXPORT_SCHEMA_V3) {
     files["user_identities.json"] = JSON.stringify(identities, null, 2);
